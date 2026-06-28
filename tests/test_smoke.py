@@ -1,4 +1,5 @@
 from mace_eda_bo import DesignSpace, MACEBO
+from mace_eda_bo import make_macebo_factory, make_random_factory, run_benchmark
 
 
 def test_macebo_smoke_minimize_mixed_space():
@@ -69,3 +70,27 @@ def test_trace_resume_and_tell_failed(tmp_path):
     assert restored.best_y == 3.0
     assert restored.trace[1].status == "failed"
     assert restored.trace[1].reason == "eda_timeout"
+
+
+def test_run_benchmark_writes_csv_outputs(tmp_path):
+    space = DesignSpace([{"name": "x", "type": "num", "lb": -2.0, "ub": 2.0}])
+
+    def objective(cfg):
+        return -(cfg["x"] - 0.5) ** 2
+
+    results = run_benchmark(
+        {
+            "random": make_random_factory(space, maximize=True),
+            "macebo": make_macebo_factory(space, init_samples=3, candidate_pool_size=32, maximize=True),
+        },
+        objective,
+        budget=6,
+        seeds=[0, 1],
+        output_dir=tmp_path,
+    )
+
+    assert len(results) == 4
+    assert (tmp_path / "summary.csv").exists()
+    assert (tmp_path / "convergence.csv").exists()
+    assert (tmp_path / "convergence_mean.csv").exists()
+    assert any(path.name.endswith("_trace.csv") for path in tmp_path.iterdir())
