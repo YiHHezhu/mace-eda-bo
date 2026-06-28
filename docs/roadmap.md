@@ -1,0 +1,63 @@
+# Roadmap
+
+MACE EDA BO is a cold-start Bayesian optimization toolkit for mixed-variable EDA design spaces. The current design keeps the HEBO-style MACE acquisition idea while improving the engineering loop around legal design generation, canonicalization, traceability, and benchmarking.
+
+## Completed
+
+- Core `MACEBO` ask/tell optimizer.
+- Mixed-variable `DesignSpace` with `num`, `int`, `cat`, and `bool`.
+- HEBO-style MACE acquisition over candidate pools.
+- Legalization and canonicalization hooks.
+- Sobol and random initialization.
+- `tell_failed()` for failed EDA evaluations.
+- Trace save/load and optimizer resume.
+- Benchmark runner with trace, summary, convergence, and mean convergence CSV outputs.
+- Surrogate plugins:
+  - `extra_trees`
+  - `random_forest`
+  - `gaussian_process`
+  - `tpe`
+- Chiplet-like mock problem and examples.
+
+## P1: Usability
+
+- CLI commands for built-in examples and benchmarks.
+- Clearer user-facing documentation for EDA integration.
+- Config-file driven benchmark runs.
+- Versioned example output folders.
+
+## P1: Algorithm Plugins
+
+- Improve TPE candidate scoring and uncertainty calibration.
+- Add optional CatBoost / LightGBM surrogate plugins.
+- Add trust-region candidate generators.
+- Add diversity-aware candidate pool filtering.
+
+## P2: EDA Workflows
+
+- Scalarized multi-metric objective helpers for PPA:
+  - performance
+  - power
+  - area
+  - timing slack
+- Failed-run policy options:
+  - ignore
+  - mark seen
+  - train with penalty
+- Resume benchmark runs from existing output directories.
+- External evaluator adapter pattern for shell-backed tools.
+
+## P3: Open EDA Adapters
+
+- Yosys / OpenROAD example adapter.
+- Flow result parser templates.
+- Run-directory management for large EDA experiments.
+- Artifact retention policy for logs, reports, and failed designs.
+
+## Design Principles
+
+- Keep the optimizer independent of any single EDA tool.
+- Treat legalization and canonicalization as first-class user hooks.
+- Make every expensive evaluation traceable and resumable.
+- Keep acquisition functions and surrogate models swappable.
+- Prefer benchmarkable changes over opaque algorithm tweaks.

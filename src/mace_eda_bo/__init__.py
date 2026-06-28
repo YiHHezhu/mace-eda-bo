@@ -1,5 +1,6 @@
 from .benchmark import RandomSearch, make_macebo_factory, make_random_factory, run_benchmark
 from .optimizer import MACEBO
+from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, refine_chiplet_like
 from .space import DesignSpace, Variable
 from .surrogate import (
     ExtraTreesSurrogate,
@@ -18,8 +19,12 @@ __all__ = [
     "RandomForestSurrogate",
     "TPESurrogate",
     "Variable",
+    "chiplet_like_key",
+    "chiplet_like_space",
+    "evaluate_chiplet_like",
     "make_macebo_factory",
     "make_random_factory",
     "make_surrogate",
+    "refine_chiplet_like",
     "run_benchmark",
 ]

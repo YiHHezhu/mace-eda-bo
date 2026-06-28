@@ -18,6 +18,9 @@ dependencies = [
   "scikit-learn>=1.2"
 ]
 
+[project.scripts]
+mace-eda-bo = "mace_eda_bo.cli:main"
+
 [project.optional-dependencies]
 dev = [
   "pytest>=7"

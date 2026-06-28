@@ -1,6 +1,7 @@
 from mace_eda_bo import DesignSpace, MACEBO
 from mace_eda_bo import make_macebo_factory, make_random_factory, run_benchmark
 from mace_eda_bo import make_surrogate
+from mace_eda_bo.cli import main as cli_main
 
 
 def test_macebo_smoke_minimize_mixed_space():
@@ -127,3 +128,27 @@ def test_make_surrogate_rejects_unknown_name():
         assert "unknown surrogate" in str(exc)
     else:
         raise AssertionError("expected ValueError")
+
+
+def test_cli_chiplet_like_smoke():
+    assert cli_main(["chiplet-like", "--budget", "3", "--seed", "0"]) == 0
+
+
+def test_cli_benchmark_chiplet_like_smoke(tmp_path):
+    assert (
+        cli_main(
+            [
+                "benchmark-chiplet-like",
+                "--budget",
+                "3",
+                "--seeds",
+                "0",
+                "--surrogates",
+                "extra_trees",
+                "--output-dir",
+                str(tmp_path),
+            ]
+        )
+        == 0
+    )
+    assert (tmp_path / "summary.csv").exists()

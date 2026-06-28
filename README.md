@@ -73,6 +73,8 @@ restored = MACEBO.from_trace("trace.csv", space, initial_sampler="sobol", seed=0
 ```powershell
 python examples/chiplet_like.py
 python examples/chiplet_benchmark.py
+mace-eda-bo chiplet-like --budget 50
+mace-eda-bo benchmark-chiplet-like --budget 40 --seeds 0 1 2
 ```
 
 The chiplet-like example demonstrates `legalize`, `canonicalize`, equivalent-design de-duplication, and a throughput-like maximization loop.
