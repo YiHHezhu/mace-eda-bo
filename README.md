@@ -1,0 +1,68 @@
+# MACE EDA BO
+
+Cold-start Bayesian optimization for mixed-variable EDA design spaces.
+
+This first version keeps the HEBO-style MACE acquisition idea (`LCB`, `EI`, and `PI`) but changes the surrounding loop for discrete EDA-style spaces:
+
+- mixed variables: continuous, integer, categorical, boolean
+- optional `legalize(config)` hook for repairing invalid designs
+- optional `canonicalize(config)` hook for de-duplicating equivalent designs
+- tree-ensemble surrogate with uncertainty from estimator disagreement
+- candidate-pool MACE selection instead of raw-space acquisition gradients
+- ask/tell API suitable for expensive external EDA evaluators
+
+## Install
+
+```powershell
+cd mace-eda-bo
+python -m pip install -e .[dev]
+```
+
+## Minimal Example
+
+```python
+from mace_eda_bo import MACEBO, DesignSpace
+
+space = DesignSpace([
+    {"name": "x", "type": "num", "lb": -5.0, "ub": 5.0},
+    {"name": "n", "type": "int", "lb": 1, "ub": 8},
+    {"name": "kind", "type": "cat", "categories": ["a", "b", "c"]},
+    {"name": "flag", "type": "bool"},
+])
+
+opt = MACEBO(space, init_samples=8, seed=0, maximize=False)
+
+for _ in range(40):
+    cfg = opt.ask()
+    y = (cfg["x"] - 1.5) ** 2 + (cfg["n"] - 3) ** 2
+    opt.tell(cfg, y)
+
+print(opt.best_config, opt.best_y)
+```
+
+For EDA flows, pass shell-backed evaluators outside the optimizer and call `tell()` with the measured metric.
+
+## Trace and Resume
+
+```python
+opt = MACEBO(space, initial_sampler="sobol", seed=0)
+cfg = opt.ask()
+
+try:
+    y = run_expensive_flow(cfg)
+    opt.tell(cfg, y)
+except RuntimeError as exc:
+    opt.tell_failed(cfg, reason=str(exc))
+
+opt.save_trace("trace.csv")
+
+restored = MACEBO.from_trace("trace.csv", space, initial_sampler="sobol", seed=0)
+```
+
+## Examples
+
+```powershell
+python examples/chiplet_like.py
+```
+
+The chiplet-like example demonstrates `legalize`, `canonicalize`, equivalent-design de-duplication, and a throughput-like maximization loop.

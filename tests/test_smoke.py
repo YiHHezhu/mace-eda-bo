@@ -1,0 +1,71 @@
+from mace_eda_bo import DesignSpace, MACEBO
+
+
+def test_macebo_smoke_minimize_mixed_space():
+    space = DesignSpace(
+        [
+            {"name": "x", "type": "num", "lb": -5.0, "ub": 5.0},
+            {"name": "n", "type": "int", "lb": 1, "ub": 8},
+            {"name": "kind", "type": "cat", "categories": ["a", "b", "c"]},
+            {"name": "flag", "type": "bool"},
+        ]
+    )
+    opt = MACEBO(space, init_samples=6, candidate_pool_size=128, seed=3, maximize=False)
+
+    for _ in range(20):
+        cfg = opt.ask()
+        y = (cfg["x"] - 1.0) ** 2 + (cfg["n"] - 3) ** 2
+        if cfg["kind"] != "b":
+            y += 1.0
+        if cfg["flag"]:
+            y += 0.2
+        opt.tell(cfg, y)
+
+    assert opt.best_config is not None
+    assert opt.best_y is not None
+    assert len(opt.observations) > 0
+
+
+def test_canonicalize_skips_equivalent_configs():
+    space = DesignSpace([{"name": "x", "type": "int", "lb": 0, "ub": 10}])
+    opt = MACEBO(space, seed=1, canonicalize=lambda cfg: cfg["x"] % 2)
+    opt.tell({"x": 2}, 1.0)
+    opt.tell({"x": 4}, 0.0)
+    assert len(opt.observations) == 1
+
+
+def test_sobol_initial_sampler_produces_valid_configs():
+    space = DesignSpace(
+        [
+            {"name": "x", "type": "num", "lb": 0.0, "ub": 1.0},
+            {"name": "n", "type": "int", "lb": 1, "ub": 3},
+            {"name": "kind", "type": "cat", "categories": ["a", "b"]},
+        ]
+    )
+    opt = MACEBO(space, init_samples=4, seed=2, initial_sampler="sobol")
+    configs = [opt.ask() for _ in range(4)]
+    for cfg in configs:
+        opt.tell(cfg, cfg["x"])
+    assert len(opt.observations) == 4
+    assert all(0.0 <= cfg["x"] <= 1.0 for cfg in configs)
+    assert all(cfg["n"] in {1, 2, 3} for cfg in configs)
+    assert all(cfg["kind"] in {"a", "b"} for cfg in configs)
+
+
+def test_trace_resume_and_tell_failed(tmp_path):
+    space = DesignSpace([{"name": "x", "type": "int", "lb": 0, "ub": 5}])
+    trace_path = tmp_path / "trace.csv"
+
+    opt = MACEBO(space, seed=4, initial_sampler="sobol")
+    ok = opt.ask()
+    opt.tell(ok, 3.0)
+    failed = opt.ask()
+    opt.tell_failed(failed, reason="eda_timeout")
+    opt.save_trace(trace_path)
+
+    restored = MACEBO.from_trace(trace_path, space, seed=4, initial_sampler="sobol")
+    assert len(restored.observations) == 1
+    assert len(restored.trace) == 2
+    assert restored.best_y == 3.0
+    assert restored.trace[1].status == "failed"
+    assert restored.trace[1].reason == "eda_timeout"
