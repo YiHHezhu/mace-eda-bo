@@ -1,5 +1,6 @@
 from mace_eda_bo import DesignSpace, MACEBO
 from mace_eda_bo import make_macebo_factory, make_random_factory, run_benchmark
+from mace_eda_bo import make_surrogate
 
 
 def test_macebo_smoke_minimize_mixed_space():
@@ -94,3 +95,35 @@ def test_run_benchmark_writes_csv_outputs(tmp_path):
     assert (tmp_path / "convergence.csv").exists()
     assert (tmp_path / "convergence_mean.csv").exists()
     assert any(path.name.endswith("_trace.csv") for path in tmp_path.iterdir())
+
+
+def test_surrogate_plugins_run_in_optimizer():
+    space = DesignSpace(
+        [
+            {"name": "x", "type": "num", "lb": -2.0, "ub": 2.0},
+            {"name": "n", "type": "int", "lb": 0, "ub": 4},
+        ]
+    )
+
+    for surrogate in ["extra_trees", "random_forest", "gaussian_process", "tpe"]:
+        opt = MACEBO(
+            space,
+            init_samples=5,
+            candidate_pool_size=48,
+            seed=11,
+            maximize=False,
+            surrogate=surrogate,
+        )
+        for _ in range(10):
+            cfg = opt.ask()
+            opt.tell(cfg, (cfg["x"] - 0.25) ** 2 + (cfg["n"] - 2) ** 2)
+        assert opt.best_y is not None
+
+
+def test_make_surrogate_rejects_unknown_name():
+    try:
+        make_surrogate("does_not_exist")
+    except ValueError as exc:
+        assert "unknown surrogate" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")

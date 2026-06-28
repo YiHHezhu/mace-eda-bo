@@ -42,6 +42,15 @@ print(opt.best_config, opt.best_y)
 
 For EDA flows, pass shell-backed evaluators outside the optimizer and call `tell()` with the measured metric.
 
+Available surrogate plugins:
+
+```python
+MACEBO(space, surrogate="extra_trees")
+MACEBO(space, surrogate="random_forest")
+MACEBO(space, surrogate="gaussian_process")
+MACEBO(space, surrogate="tpe")
+```
+
 ## Trace and Resume
 
 ```python
@@ -67,4 +76,4 @@ python examples/chiplet_benchmark.py
 ```
 
 The chiplet-like example demonstrates `legalize`, `canonicalize`, equivalent-design de-duplication, and a throughput-like maximization loop.
-The benchmark example compares random search with `MACEBO` across multiple seeds and writes `trace.csv`, `summary.csv`, `convergence.csv`, and `convergence_mean.csv`.
+The benchmark example compares random search with several `MACEBO` surrogate plugins across multiple seeds and writes `trace.csv`, `summary.csv`, `convergence.csv`, and `convergence_mean.csv`.

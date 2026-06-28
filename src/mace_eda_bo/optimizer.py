@@ -13,7 +13,7 @@ from scipy.stats import qmc
 from .acquisition import mace, pareto_front
 from .canonical import Canonicalize, Config, Legalize, default_canonical_key, identity_legalize
 from .space import DesignSpace
-from .surrogate import ExtraTreesSurrogate
+from .surrogate import Surrogate, make_surrogate
 
 
 @dataclass
@@ -50,7 +50,8 @@ class MACEBO:
         seed: int | None = None,
         legalize: Legalize | None = None,
         canonicalize: Canonicalize | None = None,
-        surrogate: ExtraTreesSurrogate | None = None,
+        surrogate: str | Surrogate | None = None,
+        surrogate_kwargs: dict[str, Any] | None = None,
         kappa: float = 2.0,
     ):
         self.space = space
@@ -65,7 +66,12 @@ class MACEBO:
         self._sobol = qmc.Sobol(d=space.dim, scramble=True, seed=seed)
         self.legalize = legalize or identity_legalize
         self.canonicalize = canonicalize or default_canonical_key
-        self.surrogate = surrogate or ExtraTreesSurrogate(random_state=seed)
+        if surrogate is None:
+            surrogate = "extra_trees"
+        surrogate_kwargs = dict(surrogate_kwargs or {})
+        if isinstance(surrogate, str) and "random_state" not in surrogate_kwargs:
+            surrogate_kwargs["random_state"] = seed
+        self.surrogate = make_surrogate(surrogate, **surrogate_kwargs)
         self.kappa = kappa
         self.observations: list[Observation] = []
         self.trace: list[TraceRecord] = []
