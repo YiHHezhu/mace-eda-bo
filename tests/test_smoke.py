@@ -5,7 +5,7 @@ from mace_eda_bo import DesignSpace, MACEBO
 from mace_eda_bo import make_macebo_factory, make_random_factory, run_benchmark
 from mace_eda_bo import make_surrogate
 from mace_eda_bo import run_benchmark_config
-from mace_eda_bo import EvaluationResult, ShellEvaluator
+from mace_eda_bo import EDAFlowEvaluator, EvaluationResult, ShellEvaluator
 from mace_eda_bo.cli import main as cli_main
 
 
@@ -162,6 +162,45 @@ Path(args.out, "metrics.json").write_text(json.dumps(metrics))
     assert result.artifacts_dir is not None
     assert (tmp_path / "runs" / "run_000001" / "config.json").exists()
     assert (tmp_path / "runs" / "run_000001" / "stdout.txt").exists()
+
+
+def test_eda_flow_evaluator_renders_templates_and_runs_tool(tmp_path):
+    script = tmp_path / "mock_flow.py"
+    script.write_text(
+        """
+import argparse
+import json
+from pathlib import Path
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--config")
+parser.add_argument("--out")
+args = parser.parse_args()
+
+cfg = json.loads(Path(args.config).read_text())
+flow_text = Path(args.out, "flow.tcl").read_text()
+score = float(cfg["clock_period_ns"]) + (1.0 if "set placer timing" in flow_text else 0.0)
+Path(args.out, "metrics.json").write_text(json.dumps({"score": score, "flow_len": len(flow_text)}))
+""".strip(),
+        encoding="utf-8",
+    )
+
+    evaluator = EDAFlowEvaluator(
+        [sys.executable, str(script), "--config", "${config_json}", "--out", "${run_dir}"],
+        root_dir=tmp_path / "runs",
+        template_texts={
+            "flow.tcl": "set clock ${clock_period_ns}\nset placer ${placer}\nset metrics ${metrics_json}\n",
+        },
+    )
+    result = evaluator.evaluate({"clock_period_ns": 2.5, "placer": "timing"})
+
+    assert result.ok_status
+    assert result.score == 3.5
+    assert result.artifacts_dir is not None
+    flow_text = (tmp_path / "runs" / "run_000001" / "flow.tcl").read_text(encoding="utf-8")
+    assert "set clock 2.5" in flow_text
+    assert "set placer timing" in flow_text
+    assert (tmp_path / "runs" / "run_000001" / "metrics.json").exists()
 
 
 def test_surrogate_plugins_run_in_optimizer():

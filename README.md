@@ -74,6 +74,7 @@ restored = MACEBO.from_trace("trace.csv", space, initial_sampler="sobol", seed=0
 python examples/chiplet_like.py
 python examples/chiplet_benchmark.py
 python examples/shell_evaluator_demo.py
+python examples/flow_adapter_demo.py
 mace-eda-bo chiplet-like --budget 50
 mace-eda-bo benchmark-chiplet-like --budget 40 --seeds 0 1 2
 mace-eda-bo benchmark --config configs/chiplet_like.json
@@ -82,6 +83,7 @@ mace-eda-bo benchmark --config configs/chiplet_like.json
 The chiplet-like example demonstrates `legalize`, `canonicalize`, equivalent-design de-duplication, and a throughput-like maximization loop.
 The benchmark example compares random search with several `MACEBO` surrogate plugins across multiple seeds and writes `trace.csv`, `summary.csv`, `convergence.csv`, and `convergence_mean.csv`.
 The shell evaluator demo shows the same interface you would use for OpenROAD/Yosys-style command-line flows: write `config.json`, run an external command, parse `metrics.json`, and keep per-run artifacts.
+The flow adapter demo also renders a per-run `flow.tcl` template before launching the external command.
 
 ## Config-Driven Benchmarks
 
@@ -155,3 +157,26 @@ result = evaluator.evaluate({"clock_period": 2.0, "utilization": 0.65})
 ```
 
 Each run directory contains `config.json`, `stdout.txt`, `stderr.txt`, and the metrics file produced by the external command.
+
+For template-driven Yosys/OpenROAD-style flows, use `EDAFlowEvaluator`:
+
+```python
+from mace_eda_bo import EDAFlowEvaluator
+
+evaluator = EDAFlowEvaluator(
+    ["openroad", "flow.tcl"],
+    root_dir="runs/openroad",
+    template_texts={
+        "flow.tcl": """
+set clock_period_ns ${clock_period_ns}
+set core_utilization ${core_utilization}
+# write metrics to ${metrics_json}
+"""
+    },
+    metrics_file="metrics.json",
+    score_key="score",
+    timeout_sec=3600,
+)
+```
+
+Templates use `${name}` placeholders. Available names include the config keys plus `${run_dir}`, `${config_json}`, and `${metrics_json}`.
