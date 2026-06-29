@@ -81,6 +81,7 @@ python examples/repeatability_check.py
 mace-eda-bo chiplet-like --budget 50
 mace-eda-bo benchmark-chiplet-like --budget 40 --seeds 0 1 2
 mace-eda-bo benchmark --config configs/chiplet_like.json
+mace-eda-bo benchmark --config configs/parego_chiplet_like.json
 ```
 
 The chiplet-like example demonstrates `legalize`, `canonicalize`, equivalent-design de-duplication, and a throughput-like maximization loop.
@@ -90,6 +91,7 @@ The flow adapter demo also renders a per-run `flow.tcl` template before launchin
 The multi-objective archive example tracks Pareto-optimal designs from raw EDA metrics without collapsing them into a weighted score.
 The ParEGO demo uses the existing single-objective MACEBO loop to explore a multi-objective Pareto front with changing scalarizations.
 The repeatability check example estimates metric noise from repeated evaluations and recommends absolute epsilon values for Pareto pruning.
+The `parego_chiplet_like` config compares random search, scalar MACEBO, and ParEGO on a toy multi-objective chiplet-like benchmark.
 
 ## Config-Driven Benchmarks
 

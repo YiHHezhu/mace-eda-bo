@@ -6,13 +6,20 @@ from typing import Any
 
 from .benchmark import OptimizerFactory, make_macebo_factory, make_parego_factory, make_random_factory, run_benchmark
 from .objectives import Objective
-from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, refine_chiplet_like
+from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, evaluate_chiplet_like_metrics, refine_chiplet_like
 
 
 PROBLEMS = {
     "chiplet_like": {
         "space": chiplet_like_space,
         "objective": evaluate_chiplet_like,
+        "maximize": True,
+        "legalize": refine_chiplet_like,
+        "canonicalize": chiplet_like_key,
+    },
+    "chiplet_like_multi": {
+        "space": chiplet_like_space,
+        "objective": evaluate_chiplet_like_metrics,
         "maximize": True,
         "legalize": refine_chiplet_like,
         "canonicalize": chiplet_like_key,

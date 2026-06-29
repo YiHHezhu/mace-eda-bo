@@ -5,7 +5,7 @@ from .flow import EDAFlowEvaluator
 from .objectives import MultiObjectiveArchive, MultiObjectiveRecord, Objective, dominates, pareto_front, prune_pareto_front
 from .optimizer import MACEBO
 from .parego import ParEGOOptimizer
-from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, refine_chiplet_like
+from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, evaluate_chiplet_like_metrics, refine_chiplet_like
 from .repeatability import MetricNoiseStats, estimate_metric_noise, recommend_abs_epsilons
 from .space import DesignSpace, Variable
 from .surrogate import (
@@ -38,6 +38,7 @@ __all__ = [
     "chiplet_like_key",
     "chiplet_like_space",
     "evaluate_chiplet_like",
+    "evaluate_chiplet_like_metrics",
     "load_benchmark_config",
     "make_macebo_factory",
     "make_parego_factory",

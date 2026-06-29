@@ -6,6 +6,7 @@ from mace_eda_bo import make_macebo_factory, make_parego_factory, make_random_fa
 from mace_eda_bo import make_surrogate
 from mace_eda_bo import estimate_metric_noise, recommend_abs_epsilons, run_benchmark_config
 from mace_eda_bo import EDAFlowEvaluator, EvaluationResult, MultiObjectiveArchive, Objective, ShellEvaluator, dominates
+from mace_eda_bo import evaluate_chiplet_like_metrics
 from mace_eda_bo.cli import main as cli_main
 
 
@@ -418,6 +419,18 @@ def test_estimate_metric_noise_rejects_empty_input():
         raise AssertionError("expected ValueError")
 
 
+def test_chiplet_like_multi_objective_metrics_available():
+    result = evaluate_chiplet_like_metrics(
+        {"arch": "2.5d", "chiplets": 8, "mem_bw": 64, "noc_width": 32, "interposer": True}
+    )
+    assert result.ok_status
+    assert result.score is not None
+    assert "throughput" in result.metrics
+    assert "area_mm2" in result.metrics
+    assert "power_w" in result.metrics
+    assert "latency_ns" in result.metrics
+
+
 def test_surrogate_plugins_run_in_optimizer():
     space = DesignSpace(
         [
@@ -523,3 +536,36 @@ def test_cli_benchmark_config_smoke(tmp_path):
     )
     assert cli_main(["benchmark", "--config", str(config_path)]) == 0
     assert (out_dir / "summary.csv").exists()
+
+
+def test_parego_chiplet_like_config_smoke(tmp_path):
+    config_path = tmp_path / "parego_chiplet.json"
+    out_dir = tmp_path / "parego_out"
+    config_path.write_text(
+        json.dumps(
+            {
+                "problem": "chiplet_like_multi",
+                "budget": 3,
+                "seeds": [0],
+                "output_dir": str(out_dir),
+                "objectives": [
+                    {"name": "throughput", "direction": "max"},
+                    {"name": "area_mm2", "direction": "min"},
+                    {"name": "power_w", "direction": "min"},
+                    {"name": "latency_ns", "direction": "min"},
+                ],
+                "pareto_abs_eps": {"throughput": 1.0, "area_mm2": 1.0},
+                "optimizers": [
+                    {"name": "random", "type": "random"},
+                    {"name": "parego", "type": "parego", "init_samples": 2, "candidate_pool_size": 16},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert cli_main(["benchmark", "--config", str(config_path)]) == 0
+    assert (out_dir / "summary.csv").exists()
+    pareto_text = (out_dir / "pareto_front.csv").read_text(encoding="utf-8")
+    assert "throughput" in pareto_text
+    assert "area_mm2" in pareto_text

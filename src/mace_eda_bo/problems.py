@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .evaluator import EvaluationResult
 from .space import DesignSpace
 
 
@@ -63,3 +64,36 @@ def evaluate_chiplet_like(config: dict) -> float:
     package_penalty = 6.0 if design["arch"] == "organic" and design["chiplets"] > 10 else 0.0
 
     return arch_bonus + chiplet_gain + memory_gain + noc_gain + interposer_bonus - area_penalty - routing_penalty - package_penalty
+
+
+def evaluate_chiplet_like_metrics(config: dict) -> EvaluationResult:
+    """Toy multi-objective chiplet-like evaluator.
+
+    The scalar score keeps single-objective optimizers usable, while `metrics`
+    exposes raw objectives for Pareto-front analysis and ParEGO.
+    """
+
+    design = refine_chiplet_like(config)
+    throughput = evaluate_chiplet_like(design)
+
+    arch_area = {"monolithic": 72.0, "organic": 18.0, "2.5d": 24.0}[design["arch"]]
+    package_area = {"monolithic": 8.0, "organic": 30.0, "2.5d": 42.0}[design["arch"]]
+    area_mm2 = arch_area + package_area + 5.5 * design["chiplets"] + 0.05 * design["mem_bw"] + 0.08 * design["noc_width"]
+
+    arch_power = {"monolithic": 21.0, "organic": 16.0, "2.5d": 18.0}[design["arch"]]
+    interposer_power = 4.5 if design["interposer"] else 0.0
+    power_w = arch_power + 1.8 * design["chiplets"] + 0.08 * design["mem_bw"] + 0.11 * design["noc_width"] + interposer_power
+
+    arch_latency = {"monolithic": 8.0, "organic": 18.0, "2.5d": 12.0}[design["arch"]]
+    latency_ns = arch_latency + 0.35 * design["chiplets"] + 30.0 / max(design["noc_width"], 1)
+
+    metrics = {
+        "throughput": throughput,
+        "area_mm2": area_mm2,
+        "power_w": power_w,
+        "latency_ns": latency_ns,
+        "chiplets": design["chiplets"],
+        "mem_bw": design["mem_bw"],
+        "noc_width": design["noc_width"],
+    }
+    return EvaluationResult.ok(throughput, metrics=metrics)
