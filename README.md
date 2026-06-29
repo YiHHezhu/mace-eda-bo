@@ -75,7 +75,39 @@ python examples/chiplet_like.py
 python examples/chiplet_benchmark.py
 mace-eda-bo chiplet-like --budget 50
 mace-eda-bo benchmark-chiplet-like --budget 40 --seeds 0 1 2
+mace-eda-bo benchmark --config configs/chiplet_like.json
 ```
 
 The chiplet-like example demonstrates `legalize`, `canonicalize`, equivalent-design de-duplication, and a throughput-like maximization loop.
 The benchmark example compares random search with several `MACEBO` surrogate plugins across multiple seeds and writes `trace.csv`, `summary.csv`, `convergence.csv`, and `convergence_mean.csv`.
+
+## Config-Driven Benchmarks
+
+Benchmark configs are JSON by default:
+
+```json
+{
+  "problem": "chiplet_like",
+  "budget": 40,
+  "seeds": [0, 1, 2],
+  "output_dir": "examples/output/chiplet_benchmark_config",
+  "optimizers": [
+    {"name": "random", "type": "random"},
+    {
+      "name": "macebo_extra_trees",
+      "type": "macebo",
+      "init_samples": 10,
+      "candidate_pool_size": 512,
+      "local_fraction": 0.6,
+      "initial_sampler": "sobol",
+      "surrogate": "extra_trees"
+    }
+  ]
+}
+```
+
+Run:
+
+```powershell
+mace-eda-bo benchmark --config configs/chiplet_like.json
+```

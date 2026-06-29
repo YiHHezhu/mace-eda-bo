@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from .benchmark import make_macebo_factory, make_random_factory, run_benchmark
+from .config import run_benchmark_config
 from .optimizer import MACEBO
 from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, refine_chiplet_like
 
@@ -24,11 +25,16 @@ def main(argv: list[str] | None = None) -> int:
     bench.add_argument("--output-dir", default="examples/output/chiplet_benchmark")
     bench.add_argument("--surrogates", nargs="+", default=["extra_trees", "random_forest", "tpe"])
 
+    cfg_bench = sub.add_parser("benchmark", help="Run benchmark from a JSON/YAML config file")
+    cfg_bench.add_argument("--config", required=True)
+
     args = parser.parse_args(argv)
     if args.command == "chiplet-like":
         return _run_chiplet_like(args)
     if args.command == "benchmark-chiplet-like":
         return _run_benchmark_chiplet_like(args)
+    if args.command == "benchmark":
+        return _run_benchmark_from_config(args)
     parser.error(f"unknown command {args.command}")
     return 2
 
@@ -97,6 +103,14 @@ def _run_benchmark_chiplet_like(args: argparse.Namespace) -> int:
     for result in results:
         print(f"{result.name:20s} seed={result.seed} best={result.best_y:.3f} evals={result.evaluations}")
     print(f"\nWrote CSV outputs to {out_dir}")
+    return 0
+
+
+def _run_benchmark_from_config(args: argparse.Namespace) -> int:
+    results = run_benchmark_config(args.config)
+    for result in results:
+        print(f"{result.name:20s} seed={result.seed} best={result.best_y:.3f} evals={result.evaluations}")
+    print("\nWrote configured benchmark outputs")
     return 0
 
 

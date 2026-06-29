@@ -1,4 +1,5 @@
 from .benchmark import RandomSearch, make_macebo_factory, make_random_factory, run_benchmark
+from .config import load_benchmark_config, run_benchmark_config
 from .optimizer import MACEBO
 from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, refine_chiplet_like
 from .space import DesignSpace, Variable
@@ -22,9 +23,11 @@ __all__ = [
     "chiplet_like_key",
     "chiplet_like_space",
     "evaluate_chiplet_like",
+    "load_benchmark_config",
     "make_macebo_factory",
     "make_random_factory",
     "make_surrogate",
     "refine_chiplet_like",
     "run_benchmark",
+    "run_benchmark_config",
 ]

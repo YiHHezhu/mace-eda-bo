@@ -1,0 +1,40 @@
+{
+  "problem": "chiplet_like",
+  "budget": 40,
+  "seeds": [0, 1, 2],
+  "output_dir": "examples/output/chiplet_benchmark_config",
+  "continue_on_error": true,
+  "optimizers": [
+    {
+      "name": "random",
+      "type": "random"
+    },
+    {
+      "name": "macebo_extra_trees",
+      "type": "macebo",
+      "init_samples": 10,
+      "candidate_pool_size": 512,
+      "local_fraction": 0.6,
+      "initial_sampler": "sobol",
+      "surrogate": "extra_trees"
+    },
+    {
+      "name": "macebo_random_forest",
+      "type": "macebo",
+      "init_samples": 10,
+      "candidate_pool_size": 512,
+      "local_fraction": 0.6,
+      "initial_sampler": "sobol",
+      "surrogate": "random_forest"
+    },
+    {
+      "name": "macebo_tpe",
+      "type": "macebo",
+      "init_samples": 10,
+      "candidate_pool_size": 512,
+      "local_fraction": 0.6,
+      "initial_sampler": "sobol",
+      "surrogate": "tpe"
+    }
+  ]
+}

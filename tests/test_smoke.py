@@ -1,6 +1,9 @@
+import json
+
 from mace_eda_bo import DesignSpace, MACEBO
 from mace_eda_bo import make_macebo_factory, make_random_factory, run_benchmark
 from mace_eda_bo import make_surrogate
+from mace_eda_bo import run_benchmark_config
 from mace_eda_bo.cli import main as cli_main
 
 
@@ -152,3 +155,54 @@ def test_cli_benchmark_chiplet_like_smoke(tmp_path):
         == 0
     )
     assert (tmp_path / "summary.csv").exists()
+
+
+def test_run_benchmark_from_json_config(tmp_path):
+    config_path = tmp_path / "bench.json"
+    out_dir = tmp_path / "out"
+    config_path.write_text(
+        json.dumps(
+            {
+                "problem": "chiplet_like",
+                "budget": 3,
+                "seeds": [0],
+                "output_dir": str(out_dir),
+                "optimizers": [
+                    {"name": "random", "type": "random"},
+                    {
+                        "name": "macebo_extra_trees",
+                        "type": "macebo",
+                        "init_samples": 2,
+                        "candidate_pool_size": 16,
+                        "initial_sampler": "sobol",
+                        "surrogate": "extra_trees",
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    results = run_benchmark_config(config_path)
+    assert len(results) == 2
+    assert (out_dir / "summary.csv").exists()
+    assert (out_dir / "convergence.csv").exists()
+
+
+def test_cli_benchmark_config_smoke(tmp_path):
+    config_path = tmp_path / "bench.json"
+    out_dir = tmp_path / "cli_out"
+    config_path.write_text(
+        json.dumps(
+            {
+                "problem": "chiplet_like",
+                "budget": 2,
+                "seeds": [0],
+                "output_dir": str(out_dir),
+                "optimizers": [{"name": "random", "type": "random"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert cli_main(["benchmark", "--config", str(config_path)]) == 0
+    assert (out_dir / "summary.csv").exists()
