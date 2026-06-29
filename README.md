@@ -73,6 +73,7 @@ restored = MACEBO.from_trace("trace.csv", space, initial_sampler="sobol", seed=0
 ```powershell
 python examples/chiplet_like.py
 python examples/chiplet_benchmark.py
+python examples/shell_evaluator_demo.py
 mace-eda-bo chiplet-like --budget 50
 mace-eda-bo benchmark-chiplet-like --budget 40 --seeds 0 1 2
 mace-eda-bo benchmark --config configs/chiplet_like.json
@@ -80,6 +81,7 @@ mace-eda-bo benchmark --config configs/chiplet_like.json
 
 The chiplet-like example demonstrates `legalize`, `canonicalize`, equivalent-design de-duplication, and a throughput-like maximization loop.
 The benchmark example compares random search with several `MACEBO` surrogate plugins across multiple seeds and writes `trace.csv`, `summary.csv`, `convergence.csv`, and `convergence_mean.csv`.
+The shell evaluator demo shows the same interface you would use for OpenROAD/Yosys-style command-line flows: write `config.json`, run an external command, parse `metrics.json`, and keep per-run artifacts.
 
 ## Config-Driven Benchmarks
 
