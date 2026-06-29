@@ -135,3 +135,21 @@ def evaluate(config):
 ```
 
 Benchmark traces include `metrics_json`, `artifacts_dir`, and `runtime_sec` columns.
+
+For command-line EDA tools, use `ShellEvaluator`:
+
+```python
+from mace_eda_bo import ShellEvaluator
+
+evaluator = ShellEvaluator(
+    ["python", "flow.py", "--config", "{config_json}", "--out", "{run_dir}"],
+    root_dir="runs/openroad",
+    metrics_file="metrics.json",
+    score_key="score",
+    timeout_sec=3600,
+)
+
+result = evaluator.evaluate({"clock_period": 2.0, "utilization": 0.65})
+```
+
+Each run directory contains `config.json`, `stdout.txt`, `stderr.txt`, and the metrics file produced by the external command.

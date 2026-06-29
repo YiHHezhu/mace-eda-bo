@@ -1,10 +1,11 @@
 import json
+import sys
 
 from mace_eda_bo import DesignSpace, MACEBO
 from mace_eda_bo import make_macebo_factory, make_random_factory, run_benchmark
 from mace_eda_bo import make_surrogate
 from mace_eda_bo import run_benchmark_config
-from mace_eda_bo import EvaluationResult
+from mace_eda_bo import EvaluationResult, ShellEvaluator
 from mace_eda_bo.cli import main as cli_main
 
 
@@ -127,6 +128,40 @@ def test_run_benchmark_records_evaluation_result_metadata(tmp_path):
     assert "metrics_json" in trace_text
     assert "artifacts_dir" in trace_text
     assert "runtime_sec" in trace_text
+
+
+def test_shell_evaluator_runs_external_mock_flow(tmp_path):
+    script = tmp_path / "mock_flow.py"
+    script.write_text(
+        """
+import argparse
+import json
+from pathlib import Path
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--config")
+parser.add_argument("--out")
+args = parser.parse_args()
+
+cfg = json.loads(Path(args.config).read_text())
+score = float(cfg["x"]) * 2.0
+metrics = {"score": score, "area": 100.0 - score}
+Path(args.out, "metrics.json").write_text(json.dumps(metrics))
+""".strip(),
+        encoding="utf-8",
+    )
+
+    evaluator = ShellEvaluator(
+        [sys.executable, str(script), "--config", "{config_json}", "--out", "{run_dir}"],
+        root_dir=tmp_path / "runs",
+    )
+    result = evaluator.evaluate({"x": 3})
+    assert result.ok_status
+    assert result.score == 6.0
+    assert result.metrics["area"] == 94.0
+    assert result.artifacts_dir is not None
+    assert (tmp_path / "runs" / "run_000001" / "config.json").exists()
+    assert (tmp_path / "runs" / "run_000001" / "stdout.txt").exists()
 
 
 def test_surrogate_plugins_run_in_optimizer():
