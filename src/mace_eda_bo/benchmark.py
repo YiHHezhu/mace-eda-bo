@@ -13,6 +13,7 @@ from .canonical import Canonicalize, Config, Legalize, default_canonical_key, id
 from .evaluator import EvaluationResult, as_evaluator
 from .objectives import MultiObjectiveArchive, Objective
 from .optimizer import MACEBO
+from .parego import ParEGOOptimizer
 from .space import DesignSpace
 
 
@@ -167,6 +168,11 @@ def make_macebo_factory(space: DesignSpace, **kwargs: Any) -> OptimizerFactory:
 
 def make_random_factory(space: DesignSpace, **kwargs: Any) -> OptimizerFactory:
     return lambda seed: RandomSearch(space, seed=seed, **kwargs)
+
+
+def make_parego_factory(space: DesignSpace, objectives: Iterable[Objective], **kwargs: Any) -> OptimizerFactory:
+    objective_defs = list(objectives)
+    return lambda seed: ParEGOOptimizer(space, objective_defs, seed=seed, **kwargs)
 
 
 def run_benchmark(

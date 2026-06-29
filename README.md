@@ -76,6 +76,7 @@ python examples/chiplet_benchmark.py
 python examples/shell_evaluator_demo.py
 python examples/flow_adapter_demo.py
 python examples/multi_objective_archive.py
+python examples/parego_demo.py
 mace-eda-bo chiplet-like --budget 50
 mace-eda-bo benchmark-chiplet-like --budget 40 --seeds 0 1 2
 mace-eda-bo benchmark --config configs/chiplet_like.json
@@ -86,6 +87,7 @@ The benchmark example compares random search with several `MACEBO` surrogate plu
 The shell evaluator demo shows the same interface you would use for OpenROAD/Yosys-style command-line flows: write `config.json`, run an external command, parse `metrics.json`, and keep per-run artifacts.
 The flow adapter demo also renders a per-run `flow.tcl` template before launching the external command.
 The multi-objective archive example tracks Pareto-optimal designs from raw EDA metrics without collapsing them into a weighted score.
+The ParEGO demo uses the existing single-objective MACEBO loop to explore a multi-objective Pareto front with changing scalarizations.
 
 ## Config-Driven Benchmarks
 

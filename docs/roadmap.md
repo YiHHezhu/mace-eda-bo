@@ -29,6 +29,7 @@ MACE EDA BO is a cold-start Bayesian optimization toolkit for mixed-variable EDA
 - EDA flow contract documentation for inputs, outputs, failures, and artifacts.
 - Multi-objective definitions, dominance checks, and Pareto archive utilities.
 - Benchmark `pareto_front.csv` output for multi-objective metrics.
+- ParEGO optimizer wrapper for first-pass multi-objective BO.
 - Versioned example output folders.
 
 ## P1: Algorithm Plugins
@@ -46,7 +47,6 @@ MACE EDA BO is a cold-start Bayesian optimization toolkit for mixed-variable EDA
   - area
   - timing slack
 - Candidate selection strategies for multi-objective EDA:
-  - ParEGO
   - EHVI
   - NSGA-II over surrogate predictions
 - Failed-run policy options:

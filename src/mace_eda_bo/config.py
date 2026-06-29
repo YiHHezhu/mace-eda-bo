@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .benchmark import OptimizerFactory, make_macebo_factory, make_random_factory, run_benchmark
+from .benchmark import OptimizerFactory, make_macebo_factory, make_parego_factory, make_random_factory, run_benchmark
 from .objectives import Objective
 from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, refine_chiplet_like
 
@@ -44,7 +44,8 @@ def run_benchmark_config(path: str | Path):
 
     problem = PROBLEMS[problem_name]
     space = problem["space"]()
-    factories = _build_factories(space, problem, cfg.get("optimizers", []))
+    objectives = _load_objectives(cfg.get("objectives"))
+    factories = _build_factories(space, problem, cfg.get("optimizers", []), objectives)
     if not factories:
         raise ValueError("config must define at least one optimizer")
 
@@ -55,11 +56,16 @@ def run_benchmark_config(path: str | Path):
         seeds=[int(seed) for seed in cfg.get("seeds", [0])],
         output_dir=cfg.get("output_dir", "benchmark_output"),
         continue_on_error=bool(cfg.get("continue_on_error", True)),
-        multi_objectives=_load_objectives(cfg.get("objectives")),
+        multi_objectives=objectives,
     )
 
 
-def _build_factories(space, problem: dict[str, Any], optimizer_cfgs: list[dict[str, Any]]) -> dict[str, OptimizerFactory]:
+def _build_factories(
+    space,
+    problem: dict[str, Any],
+    optimizer_cfgs: list[dict[str, Any]],
+    objectives: list[Objective] | None = None,
+) -> dict[str, OptimizerFactory]:
     factories: dict[str, OptimizerFactory] = {}
     common = {
         "maximize": bool(problem["maximize"]),
@@ -87,6 +93,26 @@ def _build_factories(space, problem: dict[str, Any], optimizer_cfgs: list[dict[s
                 if key in item:
                     kwargs[key] = item[key]
             factories[name] = make_macebo_factory(space, **kwargs)
+        elif kind == "parego":
+            if not objectives:
+                raise ValueError("parego optimizer requires config-level objectives")
+            kwargs = {
+                "legalize": problem["legalize"],
+                "canonicalize": problem["canonicalize"],
+            }
+            for key in [
+                "rho",
+                "init_samples",
+                "candidate_pool_size",
+                "local_fraction",
+                "initial_sampler",
+                "surrogate",
+                "surrogate_kwargs",
+                "kappa",
+            ]:
+                if key in item:
+                    kwargs[key] = item[key]
+            factories[name] = make_parego_factory(space, objectives, **kwargs)
         else:
             raise ValueError(f"unsupported optimizer type {kind!r}")
     return factories

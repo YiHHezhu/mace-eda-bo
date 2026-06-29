@@ -1,8 +1,8 @@
 import json
 import sys
 
-from mace_eda_bo import DesignSpace, MACEBO
-from mace_eda_bo import make_macebo_factory, make_random_factory, run_benchmark
+from mace_eda_bo import DesignSpace, MACEBO, ParEGOOptimizer
+from mace_eda_bo import make_macebo_factory, make_parego_factory, make_random_factory, run_benchmark
 from mace_eda_bo import make_surrogate
 from mace_eda_bo import run_benchmark_config
 from mace_eda_bo import EDAFlowEvaluator, EvaluationResult, MultiObjectiveArchive, Objective, ShellEvaluator, dominates
@@ -284,6 +284,60 @@ def test_multi_objective_archive_rejects_missing_objective_metric():
         assert "frequency_mhz" in str(exc)
     else:
         raise AssertionError("expected KeyError")
+
+
+def test_parego_optimizer_tracks_metrics_and_pareto_front():
+    space = DesignSpace(
+        [
+            {"name": "x", "type": "num", "lb": 0.0, "ub": 1.0},
+            {"name": "mode", "type": "cat", "categories": ["fast", "safe"]},
+        ]
+    )
+    objectives = [
+        Objective("frequency_mhz", "max"),
+        Objective("area_um2", "min"),
+    ]
+    opt = ParEGOOptimizer(space, objectives, init_samples=3, candidate_pool_size=32, seed=3)
+
+    for _ in range(8):
+        cfg = opt.ask()
+        x = float(cfg["x"])
+        metrics = {
+            "frequency_mhz": 600.0 + 100.0 * x,
+            "area_um2": 70000.0 + 20000.0 * x,
+        }
+        opt.tell_metrics(cfg, metrics)
+
+    assert len(opt.observations) > 0
+    assert len(opt.pareto_front()) > 0
+    assert "parego_scalar" in opt.trace[-1].metrics
+
+
+def test_parego_runs_inside_benchmark(tmp_path):
+    space = DesignSpace([{"name": "x", "type": "num", "lb": 0.0, "ub": 1.0}])
+    objectives = [
+        Objective("frequency_mhz", "max"),
+        Objective("area_um2", "min"),
+    ]
+
+    def evaluator(cfg):
+        x = float(cfg["x"])
+        metrics = {"frequency_mhz": 600.0 + 100.0 * x, "area_um2": 70000.0 + 20000.0 * x}
+        return EvaluationResult.ok(metrics["frequency_mhz"], metrics=metrics)
+
+    run_benchmark(
+        {"parego": make_parego_factory(space, objectives, init_samples=3, candidate_pool_size=32)},
+        evaluator,
+        budget=6,
+        seeds=[0],
+        output_dir=tmp_path,
+        multi_objectives=objectives,
+    )
+
+    assert (tmp_path / "summary.csv").exists()
+    assert (tmp_path / "pareto_front.csv").exists()
+    trace_text = next(tmp_path.glob("*_trace.csv")).read_text(encoding="utf-8")
+    assert "parego_scalar" in trace_text
 
 
 def test_surrogate_plugins_run_in_optimizer():
