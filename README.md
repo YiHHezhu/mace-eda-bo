@@ -118,6 +118,9 @@ mace-eda-bo benchmark --config configs/chiplet_like.json
 
 ## Evaluators
 
+See [docs/eda_flow_contract.md](docs/eda_flow_contract.md) for the expected
+input/output contract for real Yosys/OpenROAD-style flows.
+
 For real EDA flows, return an `EvaluationResult` instead of a bare float when you want traces to keep metrics, runtime, artifacts, or failure reasons:
 
 ```python

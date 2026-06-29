@@ -25,7 +25,8 @@ MACE EDA BO is a cold-start Bayesian optimization toolkit for mixed-variable EDA
 - Config-file driven benchmark runs.
 - Evaluator result abstraction for metrics, runtime, artifacts, and failures.
 - `ShellEvaluator` bridge for command-line EDA flows.
-- Clearer user-facing documentation for EDA integration.
+- `EDAFlowEvaluator` adapter for template-driven EDA flows.
+- EDA flow contract documentation for inputs, outputs, failures, and artifacts.
 - Versioned example output folders.
 
 ## P1: Algorithm Plugins
