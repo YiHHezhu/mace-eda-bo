@@ -65,6 +65,9 @@ def dominates(
 def pareto_front(
     records: list[MultiObjectiveRecord] | tuple[MultiObjectiveRecord, ...],
     objectives: list[Objective] | tuple[Objective, ...],
+    *,
+    abs_eps: Mapping[str, float] | None = None,
+    rel_eps: Mapping[str, float] | None = None,
 ) -> list[MultiObjectiveRecord]:
     """Return non-dominated records, preserving input order."""
 
@@ -79,7 +82,35 @@ def pareto_front(
                 break
         if not dominated:
             front.append(record)
+    if abs_eps or rel_eps:
+        return prune_pareto_front(front, objectives, abs_eps=abs_eps, rel_eps=rel_eps)
     return front
+
+
+def prune_pareto_front(
+    records: list[MultiObjectiveRecord] | tuple[MultiObjectiveRecord, ...],
+    objectives: list[Objective] | tuple[Objective, ...],
+    *,
+    abs_eps: Mapping[str, float] | None = None,
+    rel_eps: Mapping[str, float] | None = None,
+) -> list[MultiObjectiveRecord]:
+    """Remove near-duplicate Pareto points using metric tolerances.
+
+    A later record is dropped when it is epsilon-equivalent to an already kept
+    record. This intentionally preserves input order so callers can choose their
+    own priority, for example best score first or earliest discovery first.
+    """
+
+    abs_eps = dict(abs_eps or {})
+    rel_eps = dict(rel_eps or {})
+    _validate_eps(abs_eps, rel_eps)
+
+    kept: list[MultiObjectiveRecord] = []
+    for record in records:
+        if any(_epsilon_equivalent(record.metrics, other.metrics, objectives, abs_eps, rel_eps) for other in kept):
+            continue
+        kept.append(record)
+    return kept
 
 
 class MultiObjectiveArchive:
@@ -110,5 +141,45 @@ class MultiObjectiveArchive:
         self.records.append(record)
         return record
 
-    def pareto_front(self) -> list[MultiObjectiveRecord]:
-        return pareto_front(self.records, self.objectives)
+    def pareto_front(
+        self,
+        *,
+        abs_eps: Mapping[str, float] | None = None,
+        rel_eps: Mapping[str, float] | None = None,
+    ) -> list[MultiObjectiveRecord]:
+        return pareto_front(self.records, self.objectives, abs_eps=abs_eps, rel_eps=rel_eps)
+
+
+def _epsilon_equivalent(
+    a: Mapping[str, Any],
+    b: Mapping[str, Any],
+    objectives: list[Objective] | tuple[Objective, ...],
+    abs_eps: Mapping[str, float],
+    rel_eps: Mapping[str, float],
+) -> bool:
+    for objective in objectives:
+        a_value = objective_value(a, objective)
+        b_value = objective_value(b, objective)
+        tolerance = _metric_tolerance(objective.name, a_value, b_value, abs_eps, rel_eps)
+        if abs(a_value - b_value) > tolerance:
+            return False
+    return True
+
+
+def _metric_tolerance(
+    name: str,
+    a_value: float,
+    b_value: float,
+    abs_eps: Mapping[str, float],
+    rel_eps: Mapping[str, float],
+) -> float:
+    tolerance = float(abs_eps.get(name, 0.0))
+    if name in rel_eps:
+        tolerance = max(tolerance, float(rel_eps[name]) * max(abs(a_value), abs(b_value), 1.0))
+    return tolerance
+
+
+def _validate_eps(abs_eps: Mapping[str, float], rel_eps: Mapping[str, float]) -> None:
+    for name, value in {**abs_eps, **rel_eps}.items():
+        if float(value) < 0:
+            raise ValueError(f"epsilon must be non-negative for metric {name!r}")

@@ -184,6 +184,8 @@ def run_benchmark(
     output_dir: str | Path,
     continue_on_error: bool = True,
     multi_objectives: Iterable[Objective] | None = None,
+    pareto_abs_eps: dict[str, float] | None = None,
+    pareto_rel_eps: dict[str, float] | None = None,
 ) -> list[BenchmarkResult]:
     """Run ask/tell optimizers and write trace, summary, and convergence CSVs."""
 
@@ -235,7 +237,7 @@ def run_benchmark(
             trace_path = out_dir / f"{name}_seed{seed}_trace.csv"
             opt.save_trace(trace_path)
             if archive is not None:
-                for rank, record in enumerate(archive.pareto_front(), start=1):
+                for rank, record in enumerate(archive.pareto_front(abs_eps=pareto_abs_eps, rel_eps=pareto_rel_eps), start=1):
                     pareto_rows.append(
                         {
                             "optimizer": name,

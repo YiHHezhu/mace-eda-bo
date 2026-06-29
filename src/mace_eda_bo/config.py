@@ -57,6 +57,8 @@ def run_benchmark_config(path: str | Path):
         output_dir=cfg.get("output_dir", "benchmark_output"),
         continue_on_error=bool(cfg.get("continue_on_error", True)),
         multi_objectives=objectives,
+        pareto_abs_eps=cfg.get("pareto_abs_eps"),
+        pareto_rel_eps=cfg.get("pareto_rel_eps"),
     )
 
 

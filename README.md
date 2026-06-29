@@ -134,6 +134,24 @@ When a benchmark is configured with multi-objective metrics, it also writes
 }
 ```
 
+Near-duplicate Pareto points can be pruned explicitly with absolute or relative
+tolerances. By default, no pruning is applied.
+
+```json
+{
+  "pareto_abs_eps": {
+    "frequency_mhz": 5.0,
+    "timing_slack_ns": 0.005,
+    "area_um2": 1000.0,
+    "power_mw": 1.0
+  },
+  "pareto_rel_eps": {
+    "area_um2": 0.01,
+    "power_mw": 0.01
+  }
+}
+```
+
 ## Evaluators
 
 See [docs/eda_flow_contract.md](docs/eda_flow_contract.md) for the expected

@@ -2,7 +2,7 @@ from .benchmark import RandomSearch, make_macebo_factory, make_parego_factory, m
 from .config import load_benchmark_config, run_benchmark_config
 from .evaluator import EvaluationResult, FunctionEvaluator, ShellEvaluator, as_evaluator
 from .flow import EDAFlowEvaluator
-from .objectives import MultiObjectiveArchive, MultiObjectiveRecord, Objective, dominates, pareto_front
+from .objectives import MultiObjectiveArchive, MultiObjectiveRecord, Objective, dominates, pareto_front, prune_pareto_front
 from .optimizer import MACEBO
 from .parego import ParEGOOptimizer
 from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, refine_chiplet_like
@@ -43,6 +43,7 @@ __all__ = [
     "make_surrogate",
     "dominates",
     "pareto_front",
+    "prune_pareto_front",
     "refine_chiplet_like",
     "run_benchmark",
     "run_benchmark_config",

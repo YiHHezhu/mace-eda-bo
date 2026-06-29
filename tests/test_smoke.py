@@ -168,6 +168,38 @@ def test_run_benchmark_writes_multi_objective_pareto_front(tmp_path):
     assert "650.0" not in text
 
 
+def test_run_benchmark_prunes_pareto_front_with_epsilon(tmp_path):
+    space = DesignSpace([{"name": "x", "type": "int", "lb": 0, "ub": 2}])
+    sequence = [
+        {"frequency_mhz": 800.0, "area_um2": 100000.0},
+        {"frequency_mhz": 802.0, "area_um2": 100500.0},
+        {"frequency_mhz": 830.0, "area_um2": 130000.0},
+    ]
+
+    def evaluator(cfg):
+        metrics = dict(sequence[len(evaluator.calls)])
+        evaluator.calls.append(cfg)
+        return EvaluationResult.ok(metrics["frequency_mhz"], metrics=metrics)
+
+    evaluator.calls = []
+    objectives = [Objective("frequency_mhz", "max"), Objective("area_um2", "min")]
+
+    run_benchmark(
+        {"random": make_random_factory(space, maximize=True)},
+        evaluator,
+        budget=3,
+        seeds=[0],
+        output_dir=tmp_path,
+        multi_objectives=objectives,
+        pareto_abs_eps={"frequency_mhz": 5.0, "area_um2": 1000.0},
+    )
+
+    text = (tmp_path / "pareto_front.csv").read_text(encoding="utf-8")
+    assert "800.0" in text
+    assert "802.0" not in text
+    assert "830.0" in text
+
+
 def test_shell_evaluator_runs_external_mock_flow(tmp_path):
     script = tmp_path / "mock_flow.py"
     script.write_text(
@@ -274,6 +306,24 @@ def test_multi_objective_archive_tracks_pareto_front():
     assert dominated_record not in front
     assert dominates(balanced.metrics, dominated_record.metrics, objectives)
     assert not dominates(fast_large.metrics, small.metrics, objectives)
+
+
+def test_pareto_front_can_prune_epsilon_equivalent_points():
+    objectives = [Objective("frequency_mhz", "max"), Objective("area_um2", "min")]
+    archive = MultiObjectiveArchive(objectives)
+    first = archive.add({"name": "first"}, {"frequency_mhz": 800.0, "area_um2": 100000.0})
+    near = archive.add({"name": "near"}, {"frequency_mhz": 802.0, "area_um2": 100500.0})
+    far = archive.add({"name": "far"}, {"frequency_mhz": 830.0, "area_um2": 130000.0})
+
+    raw_front = archive.pareto_front()
+    pruned = archive.pareto_front(abs_eps={"frequency_mhz": 5.0, "area_um2": 1000.0})
+
+    assert first in raw_front
+    assert near in raw_front
+    assert far in raw_front
+    assert first in pruned
+    assert near not in pruned
+    assert far in pruned
 
 
 def test_multi_objective_archive_rejects_missing_objective_metric():
