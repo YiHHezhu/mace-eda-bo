@@ -4,6 +4,7 @@ from mace_eda_bo import DesignSpace, MACEBO
 from mace_eda_bo import make_macebo_factory, make_random_factory, run_benchmark
 from mace_eda_bo import make_surrogate
 from mace_eda_bo import run_benchmark_config
+from mace_eda_bo import EvaluationResult
 from mace_eda_bo.cli import main as cli_main
 
 
@@ -99,6 +100,33 @@ def test_run_benchmark_writes_csv_outputs(tmp_path):
     assert (tmp_path / "convergence.csv").exists()
     assert (tmp_path / "convergence_mean.csv").exists()
     assert any(path.name.endswith("_trace.csv") for path in tmp_path.iterdir())
+
+
+def test_run_benchmark_records_evaluation_result_metadata(tmp_path):
+    space = DesignSpace([{"name": "x", "type": "int", "lb": 0, "ub": 2}])
+
+    def evaluator(cfg):
+        if cfg["x"] == 0:
+            return EvaluationResult.failed("invalid_zero", metrics={"x": cfg["x"]}, artifacts_dir="runs/fail")
+        return EvaluationResult.ok(
+            float(cfg["x"]),
+            metrics={"area": 10 + cfg["x"], "slack": 0.1 * cfg["x"]},
+            artifacts_dir=f"runs/{cfg['x']}",
+            runtime_sec=0.25,
+        )
+
+    run_benchmark(
+        {"random": make_random_factory(space, maximize=True)},
+        evaluator,
+        budget=3,
+        seeds=[0],
+        output_dir=tmp_path,
+    )
+
+    trace_text = next(tmp_path.glob("*_trace.csv")).read_text(encoding="utf-8")
+    assert "metrics_json" in trace_text
+    assert "artifacts_dir" in trace_text
+    assert "runtime_sec" in trace_text
 
 
 def test_surrogate_plugins_run_in_optimizer():

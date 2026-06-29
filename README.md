@@ -111,3 +111,27 @@ Run:
 ```powershell
 mace-eda-bo benchmark --config configs/chiplet_like.json
 ```
+
+## Evaluators
+
+For real EDA flows, return an `EvaluationResult` instead of a bare float when you want traces to keep metrics, runtime, artifacts, or failure reasons:
+
+```python
+from mace_eda_bo import EvaluationResult
+
+def evaluate(config):
+    try:
+        metrics = run_openroad_flow(config)
+    except RuntimeError as exc:
+        return EvaluationResult.failed(str(exc), artifacts_dir="runs/design_001")
+
+    score = metrics["frequency_mhz"] - 0.01 * metrics["area_um2"]
+    return EvaluationResult.ok(
+        score,
+        metrics=metrics,
+        artifacts_dir="runs/design_001",
+        runtime_sec=metrics.get("runtime_sec"),
+    )
+```
+
+Benchmark traces include `metrics_json`, `artifacts_dir`, and `runtime_sec` columns.

@@ -10,11 +10,12 @@ from typing import Any, Callable, Iterable
 import numpy as np
 
 from .canonical import Canonicalize, Config, Legalize, default_canonical_key, identity_legalize
+from .evaluator import EvaluationResult, as_evaluator
 from .optimizer import MACEBO
 from .space import DesignSpace
 
 
-Objective = Callable[[Config], float]
+Objective = Callable[[Config], float | EvaluationResult]
 OptimizerFactory = Callable[[int], Any]
 
 
@@ -73,12 +74,23 @@ class RandomSearch:
         return self.legalize(self.space.sample(self.rng, 1)[0])
 
     def tell(self, config: Config, y: float) -> None:
+        self.tell_result(config, y)
+
+    def tell_result(
+        self,
+        config: Config,
+        y: float,
+        *,
+        metrics: dict[str, Any] | None = None,
+        artifacts_dir: str | None = None,
+        runtime_sec: float | None = None,
+    ) -> None:
         cfg = self.legalize(dict(config))
         key = self.canonicalize(cfg)
         if key in self._seen:
             return
         if not np.isfinite(y):
-            self.tell_failed(cfg, "non_finite_y")
+            self.tell_failed(cfg, "non_finite_y", metrics=metrics, artifacts_dir=artifacts_dir, runtime_sec=runtime_sec)
             return
         self._seen.add(key)
         self.observations.append((cfg, float(y)))
@@ -90,12 +102,23 @@ class RandomSearch:
                 "y": float(y),
                 "best_y": self.best_y,
                 "reason": "",
+                "runtime_sec": "" if runtime_sec is None else runtime_sec,
+                "artifacts_dir": "" if artifacts_dir is None else artifacts_dir,
+                "metrics_json": _json_dumps(metrics or {}),
                 "config_json": _json_dumps(cfg),
                 "key_json": _json_dumps(key),
             }
         )
 
-    def tell_failed(self, config: Config, reason: str = "") -> None:
+    def tell_failed(
+        self,
+        config: Config,
+        reason: str = "",
+        *,
+        metrics: dict[str, Any] | None = None,
+        artifacts_dir: str | None = None,
+        runtime_sec: float | None = None,
+    ) -> None:
         cfg = self.legalize(dict(config))
         key = self.canonicalize(cfg)
         if key in self._seen:
@@ -109,13 +132,32 @@ class RandomSearch:
                 "y": "",
                 "best_y": "" if self.best_y is None else self.best_y,
                 "reason": reason,
+                "runtime_sec": "" if runtime_sec is None else runtime_sec,
+                "artifacts_dir": "" if artifacts_dir is None else artifacts_dir,
+                "metrics_json": _json_dumps(metrics or {}),
                 "config_json": _json_dumps(cfg),
                 "key_json": _json_dumps(key),
             }
         )
 
     def save_trace(self, path: str | Path) -> None:
-        _write_rows(Path(path), self.trace, ["step", "timestamp", "status", "y", "best_y", "reason", "config_json", "key_json"])
+        _write_rows(
+            Path(path),
+            self.trace,
+            [
+                "step",
+                "timestamp",
+                "status",
+                "y",
+                "best_y",
+                "reason",
+                "runtime_sec",
+                "artifacts_dir",
+                "metrics_json",
+                "config_json",
+                "key_json",
+            ],
+        )
 
 
 def make_macebo_factory(space: DesignSpace, **kwargs: Any) -> OptimizerFactory:
@@ -137,6 +179,7 @@ def run_benchmark(
 ) -> list[BenchmarkResult]:
     """Run ask/tell optimizers and write trace, summary, and convergence CSVs."""
 
+    evaluator = as_evaluator(objective)
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     summary: list[dict[str, Any]] = []
@@ -150,8 +193,12 @@ def run_benchmark(
             for step in range(1, budget + 1):
                 cfg = opt.ask()
                 try:
-                    y = float(objective(cfg))
-                    opt.tell(cfg, y)
+                    eval_result = evaluator.evaluate(cfg)
+                    if eval_result.ok_status and eval_result.score is not None:
+                        _tell_result(opt, cfg, eval_result)
+                    else:
+                        failures += 1
+                        _tell_failed(opt, cfg, eval_result)
                 except Exception as exc:
                     failures += 1
                     if hasattr(opt, "tell_failed"):
@@ -181,11 +228,11 @@ def run_benchmark(
             results.append(result)
             summary.append(
                 {
-                    "optimizer": name,
-                    "seed": seed,
-                    "best_y": "" if result.best_y is None else result.best_y,
-                    "evaluations": result.evaluations,
-                    "failures": result.failures,
+                "optimizer": name,
+                "seed": seed,
+                "best_y": "" if result.best_y is None else result.best_y,
+                "evaluations": result.evaluations,
+                "failures": result.failures,
                     "best_config_json": _json_dumps(result.best_config),
                     "trace_path": str(trace_path),
                 }
@@ -195,6 +242,30 @@ def run_benchmark(
     _write_rows(out_dir / "convergence.csv", convergence, ["optimizer", "seed", "step", "best_y"])
     _write_mean_convergence(out_dir / "convergence_mean.csv", convergence)
     return results
+
+
+def _tell_result(opt: Any, cfg: Config, result: EvaluationResult) -> None:
+    if hasattr(opt, "tell_result"):
+        opt.tell_result(
+            cfg,
+            float(result.score),
+            metrics=result.metrics,
+            artifacts_dir=result.artifacts_dir,
+            runtime_sec=result.runtime_sec,
+        )
+    else:
+        opt.tell(cfg, float(result.score))
+
+
+def _tell_failed(opt: Any, cfg: Config, result: EvaluationResult) -> None:
+    if hasattr(opt, "tell_failed"):
+        opt.tell_failed(
+            cfg,
+            reason=result.error_message or result.status,
+            metrics=result.metrics,
+            artifacts_dir=result.artifacts_dir,
+            runtime_sec=result.runtime_sec,
+        )
 
 
 def _write_mean_convergence(path: Path, convergence: list[dict[str, Any]]) -> None:

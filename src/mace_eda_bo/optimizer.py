@@ -33,6 +33,9 @@ class TraceRecord:
     best_y: float | None = None
     reason: str = ""
     timestamp: float = 0.0
+    metrics: dict[str, Any] | None = None
+    artifacts_dir: str = ""
+    runtime_sec: float | str = ""
 
 
 class MACEBO:
@@ -133,13 +136,59 @@ class MACEBO:
         self.observations.append(Observation(cfg, float(y), key))
         self._append_trace("ok", cfg, key, y=float(y), best_y=self.best_y)
 
-    def tell_failed(self, config: Config, reason: str = "") -> None:
+    def tell_result(
+        self,
+        config: Config,
+        y: float,
+        *,
+        metrics: dict[str, Any] | None = None,
+        artifacts_dir: str | None = None,
+        runtime_sec: float | None = None,
+    ) -> None:
+        cfg = self._prepare(config)
+        key = self.canonicalize(cfg)
+        if key in self._seen:
+            return
+        if not np.isfinite(y):
+            self.tell_failed(cfg, "non_finite_y", metrics=metrics, artifacts_dir=artifacts_dir, runtime_sec=runtime_sec)
+            return
+        self._seen.add(key)
+        self.observations.append(Observation(cfg, float(y), key))
+        self._append_trace(
+            "ok",
+            cfg,
+            key,
+            y=float(y),
+            best_y=self.best_y,
+            metrics=metrics,
+            artifacts_dir=artifacts_dir,
+            runtime_sec=runtime_sec,
+        )
+
+    def tell_failed(
+        self,
+        config: Config,
+        reason: str = "",
+        *,
+        metrics: dict[str, Any] | None = None,
+        artifacts_dir: str | None = None,
+        runtime_sec: float | None = None,
+    ) -> None:
         cfg = self._prepare(config)
         key = self.canonicalize(cfg)
         if key in self._seen:
             return
         self._seen.add(key)
-        self._append_trace("failed", cfg, key, reason=reason, best_y=self.best_y)
+        self._append_trace(
+            "failed",
+            cfg,
+            key,
+            reason=reason,
+            best_y=self.best_y,
+            metrics=metrics,
+            artifacts_dir=artifacts_dir,
+            runtime_sec=runtime_sec,
+        )
 
     def save_trace(self, path: str | Path) -> None:
         path = Path(path)
@@ -147,7 +196,19 @@ class MACEBO:
         with path.open("w", newline="", encoding="utf-8") as fh:
             writer = csv.DictWriter(
                 fh,
-                fieldnames=["step", "timestamp", "status", "y", "best_y", "reason", "config_json", "key_json"],
+                fieldnames=[
+                    "step",
+                    "timestamp",
+                    "status",
+                    "y",
+                    "best_y",
+                    "reason",
+                    "runtime_sec",
+                    "artifacts_dir",
+                    "metrics_json",
+                    "config_json",
+                    "key_json",
+                ],
             )
             writer.writeheader()
             for rec in self.trace:
@@ -159,6 +220,9 @@ class MACEBO:
                         "y": "" if rec.y is None else rec.y,
                         "best_y": "" if rec.best_y is None else rec.best_y,
                         "reason": rec.reason,
+                        "runtime_sec": rec.runtime_sec,
+                        "artifacts_dir": rec.artifacts_dir,
+                        "metrics_json": _json_dumps(rec.metrics or {}),
                         "config_json": _json_dumps(rec.config),
                         "key_json": _json_dumps(rec.key),
                     }
@@ -196,6 +260,9 @@ class MACEBO:
                         best_y=best_y,
                         reason=row.get("reason", ""),
                         timestamp=float(row["timestamp"] or 0.0),
+                        metrics=json.loads(row.get("metrics_json") or "{}"),
+                        artifacts_dir=row.get("artifacts_dir", ""),
+                        runtime_sec=row.get("runtime_sec", ""),
                     )
                 )
 
@@ -255,6 +322,9 @@ class MACEBO:
         y: float | None = None,
         best_y: float | None = None,
         reason: str = "",
+        metrics: dict[str, Any] | None = None,
+        artifacts_dir: str | None = None,
+        runtime_sec: float | None = None,
     ) -> None:
         self.trace.append(
             TraceRecord(
@@ -266,6 +336,9 @@ class MACEBO:
                 best_y=best_y,
                 reason=reason,
                 timestamp=time.time(),
+                metrics=dict(metrics or {}),
+                artifacts_dir="" if artifacts_dir is None else artifacts_dir,
+                runtime_sec="" if runtime_sec is None else runtime_sec,
             )
         )
 
