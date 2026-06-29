@@ -4,7 +4,7 @@ import sys
 from mace_eda_bo import DesignSpace, MACEBO, ParEGOOptimizer
 from mace_eda_bo import make_macebo_factory, make_parego_factory, make_random_factory, run_benchmark
 from mace_eda_bo import make_surrogate
-from mace_eda_bo import run_benchmark_config
+from mace_eda_bo import estimate_metric_noise, recommend_abs_epsilons, run_benchmark_config
 from mace_eda_bo import EDAFlowEvaluator, EvaluationResult, MultiObjectiveArchive, Objective, ShellEvaluator, dominates
 from mace_eda_bo.cli import main as cli_main
 
@@ -388,6 +388,34 @@ def test_parego_runs_inside_benchmark(tmp_path):
     assert (tmp_path / "pareto_front.csv").exists()
     trace_text = next(tmp_path.glob("*_trace.csv")).read_text(encoding="utf-8")
     assert "parego_scalar" in trace_text
+
+
+def test_estimate_metric_noise_recommends_abs_epsilons():
+    repeated = [
+        {"frequency_mhz": 800.0, "area_um2": 100000.0, "label": "a"},
+        {"frequency_mhz": 802.0, "area_um2": 100100.0, "label": "a"},
+        {"frequency_mhz": 804.0, "area_um2": 99900.0, "label": "a"},
+    ]
+
+    stats = estimate_metric_noise(repeated, multiplier=2.0)
+    by_name = {stat.name: stat for stat in stats}
+    eps = recommend_abs_epsilons(repeated, metric_names=["frequency_mhz"], multiplier=2.0)
+
+    assert "label" not in by_name
+    assert by_name["frequency_mhz"].count == 3
+    assert by_name["frequency_mhz"].mean == 802.0
+    assert by_name["frequency_mhz"].recommended_abs_eps > 0.0
+    assert list(eps) == ["frequency_mhz"]
+    assert eps["frequency_mhz"] == by_name["frequency_mhz"].recommended_abs_eps
+
+
+def test_estimate_metric_noise_rejects_empty_input():
+    try:
+        estimate_metric_noise([])
+    except ValueError as exc:
+        assert "at least one" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
 
 
 def test_surrogate_plugins_run_in_optimizer():

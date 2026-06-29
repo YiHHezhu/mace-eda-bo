@@ -6,6 +6,7 @@ from .objectives import MultiObjectiveArchive, MultiObjectiveRecord, Objective, 
 from .optimizer import MACEBO
 from .parego import ParEGOOptimizer
 from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, refine_chiplet_like
+from .repeatability import MetricNoiseStats, estimate_metric_noise, recommend_abs_epsilons
 from .space import DesignSpace, Variable
 from .surrogate import (
     ExtraTreesSurrogate,
@@ -22,6 +23,7 @@ __all__ = [
     "MACEBO",
     "MultiObjectiveArchive",
     "MultiObjectiveRecord",
+    "MetricNoiseStats",
     "Objective",
     "ParEGOOptimizer",
     "RandomSearch",
@@ -44,6 +46,8 @@ __all__ = [
     "dominates",
     "pareto_front",
     "prune_pareto_front",
+    "estimate_metric_noise",
+    "recommend_abs_epsilons",
     "refine_chiplet_like",
     "run_benchmark",
     "run_benchmark_config",

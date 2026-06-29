@@ -77,6 +77,7 @@ python examples/shell_evaluator_demo.py
 python examples/flow_adapter_demo.py
 python examples/multi_objective_archive.py
 python examples/parego_demo.py
+python examples/repeatability_check.py
 mace-eda-bo chiplet-like --budget 50
 mace-eda-bo benchmark-chiplet-like --budget 40 --seeds 0 1 2
 mace-eda-bo benchmark --config configs/chiplet_like.json
@@ -88,6 +89,7 @@ The shell evaluator demo shows the same interface you would use for OpenROAD/Yos
 The flow adapter demo also renders a per-run `flow.tcl` template before launching the external command.
 The multi-objective archive example tracks Pareto-optimal designs from raw EDA metrics without collapsing them into a weighted score.
 The ParEGO demo uses the existing single-objective MACEBO loop to explore a multi-objective Pareto front with changing scalarizations.
+The repeatability check example estimates metric noise from repeated evaluations and recommends absolute epsilon values for Pareto pruning.
 
 ## Config-Driven Benchmarks
 
@@ -150,6 +152,15 @@ tolerances. By default, no pruning is applied.
     "power_mw": 0.01
   }
 }
+```
+
+Absolute epsilon values can be estimated from repeated evaluations of the same
+design:
+
+```python
+from mace_eda_bo import recommend_abs_epsilons
+
+pareto_abs_eps = recommend_abs_epsilons(repeated_metrics, multiplier=3.0)
 ```
 
 ## Evaluators
