@@ -27,6 +27,8 @@ class ParEGOOptimizer:
         *,
         rho: float = 0.05,
         weight_sampler: str = "random",
+        normalization: str = "online",
+        objective_bounds: Mapping[str, tuple[float, float] | list[float]] | None = None,
         seed: int | None = None,
         init_samples: int | None = None,
         candidate_pool_size: int = 2048,
@@ -44,9 +46,13 @@ class ParEGOOptimizer:
             raise ValueError("rho must be non-negative")
         if weight_sampler not in {"random", "sobol"}:
             raise ValueError("weight_sampler must be 'random' or 'sobol'")
+        if normalization not in {"online", "fixed"}:
+            raise ValueError("normalization must be 'online' or 'fixed'")
         self.objectives = list(objectives)
         self.rho = float(rho)
         self.weight_sampler = weight_sampler
+        self.normalization = normalization
+        self.objective_bounds = _validate_objective_bounds(self.objectives, objective_bounds, normalization)
         self.rng = np.random.default_rng(seed)
         self._sobol = qmc.Sobol(d=len(self.objectives), scramble=True, seed=seed)
         self._last_weights: list[float] | None = None
@@ -161,6 +167,11 @@ class ParEGOOptimizer:
 
     def _normalized_minimize_values(self, metrics: Mapping[str, Any]) -> np.ndarray:
         values = np.asarray([_to_minimize_value(metrics, objective) for objective in self.objectives], dtype=float)
+        if self.normalization == "fixed":
+            mins, maxs = self._fixed_minimize_bounds()
+            spans = maxs - mins
+            return np.divide(values - mins, spans, out=np.zeros_like(values), where=spans > 0.0)
+
         history = np.asarray(
             [
                 [_to_minimize_value(record.metrics, objective) for objective in self.objectives]
@@ -173,7 +184,49 @@ class ParEGOOptimizer:
         spans = maxs - mins
         return np.divide(values - mins, spans, out=np.zeros_like(values), where=spans > 0.0)
 
+    def _fixed_minimize_bounds(self) -> tuple[np.ndarray, np.ndarray]:
+        mins = []
+        maxs = []
+        for objective in self.objectives:
+            assert self.objective_bounds is not None
+            raw_min, raw_max = self.objective_bounds[objective.name]
+            if objective.direction == "max":
+                mins.append(-raw_max)
+                maxs.append(-raw_min)
+            else:
+                mins.append(raw_min)
+                maxs.append(raw_max)
+        return np.asarray(mins, dtype=float), np.asarray(maxs, dtype=float)
+
 
 def _to_minimize_value(metrics: Mapping[str, Any], objective: Objective) -> float:
     value = objective_value(metrics, objective)
     return -value if objective.direction == "max" else value
+
+
+def _validate_objective_bounds(
+    objectives: list[Objective],
+    bounds: Mapping[str, tuple[float, float] | list[float]] | None,
+    normalization: str,
+) -> dict[str, tuple[float, float]] | None:
+    if normalization == "online":
+        return None if bounds is None else {name: _validate_bound_pair(name, pair) for name, pair in bounds.items()}
+    if bounds is None:
+        raise ValueError("fixed normalization requires objective_bounds")
+    validated = {name: _validate_bound_pair(name, pair) for name, pair in bounds.items()}
+    missing = [objective.name for objective in objectives if objective.name not in validated]
+    if missing:
+        raise ValueError(f"fixed normalization missing bounds for: {', '.join(missing)}")
+    return validated
+
+
+def _validate_bound_pair(name: str, pair: tuple[float, float] | list[float]) -> tuple[float, float]:
+    if len(pair) != 2:
+        raise ValueError(f"objective_bounds[{name!r}] must contain [min, max]")
+    lower = float(pair[0])
+    upper = float(pair[1])
+    if not np.isfinite(lower) or not np.isfinite(upper):
+        raise ValueError(f"objective_bounds[{name!r}] must be finite")
+    if upper <= lower:
+        raise ValueError(f"objective_bounds[{name!r}] max must be greater than min")
+    return lower, upper

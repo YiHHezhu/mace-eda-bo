@@ -112,6 +112,8 @@ def _build_factories(
             for key in [
                 "rho",
                 "weight_sampler",
+                "normalization",
+                "objective_bounds",
                 "init_samples",
                 "candidate_pool_size",
                 "local_fraction",

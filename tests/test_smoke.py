@@ -409,6 +409,31 @@ def test_parego_sobol_weight_sampler_records_weights():
     assert abs(sum(weights.values()) - 1.0) < 1e-9
 
 
+def test_parego_fixed_normalization_uses_objective_bounds():
+    space = DesignSpace([{"name": "x", "type": "num", "lb": 0.0, "ub": 1.0}])
+    objectives = [Objective("frequency_mhz", "max"), Objective("area_um2", "min")]
+    opt = ParEGOOptimizer(
+        space,
+        objectives,
+        normalization="fixed",
+        objective_bounds={"frequency_mhz": [600.0, 800.0], "area_um2": [70000.0, 90000.0]},
+        seed=0,
+    )
+
+    values = opt._normalized_minimize_values({"frequency_mhz": 700.0, "area_um2": 80000.0})
+    assert values.tolist() == [0.5, 0.5]
+
+
+def test_parego_fixed_normalization_requires_bounds():
+    space = DesignSpace([{"name": "x", "type": "num", "lb": 0.0, "ub": 1.0}])
+    try:
+        ParEGOOptimizer(space, [Objective("frequency_mhz", "max")], normalization="fixed")
+    except ValueError as exc:
+        assert "objective_bounds" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
 def test_parego_rejects_unknown_weight_sampler():
     space = DesignSpace([{"name": "x", "type": "num", "lb": 0.0, "ub": 1.0}])
     try:
@@ -624,3 +649,39 @@ def test_parego_chiplet_like_config_smoke(tmp_path):
     pareto_text = (out_dir / "pareto_front.csv").read_text(encoding="utf-8")
     assert "throughput" in pareto_text
     assert "area_mm2" in pareto_text
+
+
+def test_parego_config_accepts_fixed_normalization(tmp_path):
+    config_path = tmp_path / "parego_fixed.json"
+    out_dir = tmp_path / "parego_fixed_out"
+    config_path.write_text(
+        json.dumps(
+            {
+                "problem": "chiplet_like_multi",
+                "budget": 2,
+                "seeds": [0],
+                "output_dir": str(out_dir),
+                "objectives": [
+                    {"name": "throughput", "direction": "max"},
+                    {"name": "area_mm2", "direction": "min"},
+                ],
+                "optimizers": [
+                    {
+                        "name": "parego",
+                        "type": "parego",
+                        "init_samples": 2,
+                        "candidate_pool_size": 16,
+                        "normalization": "fixed",
+                        "objective_bounds": {
+                            "throughput": [0.0, 100.0],
+                            "area_mm2": [50.0, 160.0],
+                        },
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert cli_main(["benchmark", "--config", str(config_path)]) == 0
+    assert (out_dir / "pareto_front.csv").exists()
