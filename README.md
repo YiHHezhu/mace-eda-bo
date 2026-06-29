@@ -118,6 +118,20 @@ Run:
 mace-eda-bo benchmark --config configs/chiplet_like.json
 ```
 
+When a benchmark is configured with multi-objective metrics, it also writes
+`pareto_front.csv` with non-dominated designs per optimizer and seed.
+
+```json
+{
+  "objectives": [
+    {"name": "frequency_mhz", "direction": "max"},
+    {"name": "timing_slack_ns", "direction": "max"},
+    {"name": "area_um2", "direction": "min"},
+    {"name": "power_mw", "direction": "min"}
+  ]
+}
+```
+
 ## Evaluators
 
 See [docs/eda_flow_contract.md](docs/eda_flow_contract.md) for the expected

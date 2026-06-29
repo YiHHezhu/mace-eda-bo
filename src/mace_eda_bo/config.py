@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from .benchmark import OptimizerFactory, make_macebo_factory, make_random_factory, run_benchmark
+from .objectives import Objective
 from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, refine_chiplet_like
 
 
@@ -54,6 +55,7 @@ def run_benchmark_config(path: str | Path):
         seeds=[int(seed) for seed in cfg.get("seeds", [0])],
         output_dir=cfg.get("output_dir", "benchmark_output"),
         continue_on_error=bool(cfg.get("continue_on_error", True)),
+        multi_objectives=_load_objectives(cfg.get("objectives")),
     )
 
 
@@ -88,3 +90,12 @@ def _build_factories(space, problem: dict[str, Any], optimizer_cfgs: list[dict[s
         else:
             raise ValueError(f"unsupported optimizer type {kind!r}")
     return factories
+
+
+def _load_objectives(items: list[dict[str, Any]] | None) -> list[Objective] | None:
+    if not items:
+        return None
+    objectives = []
+    for item in items:
+        objectives.append(Objective(name=str(item["name"]), direction=str(item["direction"])))
+    return objectives

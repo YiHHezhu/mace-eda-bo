@@ -11,11 +11,12 @@ import numpy as np
 
 from .canonical import Canonicalize, Config, Legalize, default_canonical_key, identity_legalize
 from .evaluator import EvaluationResult, as_evaluator
+from .objectives import MultiObjectiveArchive, Objective
 from .optimizer import MACEBO
 from .space import DesignSpace
 
 
-Objective = Callable[[Config], float | EvaluationResult]
+ObjectiveFn = Callable[[Config], float | EvaluationResult]
 OptimizerFactory = Callable[[int], Any]
 
 
@@ -170,31 +171,42 @@ def make_random_factory(space: DesignSpace, **kwargs: Any) -> OptimizerFactory:
 
 def run_benchmark(
     factories: dict[str, OptimizerFactory],
-    objective: Objective,
+    objective: ObjectiveFn,
     *,
     budget: int,
     seeds: Iterable[int],
     output_dir: str | Path,
     continue_on_error: bool = True,
+    multi_objectives: Iterable[Objective] | None = None,
 ) -> list[BenchmarkResult]:
     """Run ask/tell optimizers and write trace, summary, and convergence CSVs."""
 
     evaluator = as_evaluator(objective)
+    objective_defs = list(multi_objectives or [])
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     summary: list[dict[str, Any]] = []
     convergence: list[dict[str, Any]] = []
+    pareto_rows: list[dict[str, Any]] = []
     results: list[BenchmarkResult] = []
 
     for name, factory in factories.items():
         for seed in seeds:
             opt = factory(int(seed))
+            archive = MultiObjectiveArchive(objective_defs) if objective_defs else None
             failures = 0
             for step in range(1, budget + 1):
                 cfg = opt.ask()
                 try:
                     eval_result = evaluator.evaluate(cfg)
                     if eval_result.ok_status and eval_result.score is not None:
+                        if archive is not None:
+                            archive.add(
+                                cfg,
+                                eval_result.metrics,
+                                artifacts_dir=eval_result.artifacts_dir,
+                                metadata={"optimizer": name, "seed": int(seed), "step": step, "score": eval_result.score},
+                            )
                         _tell_result(opt, cfg, eval_result)
                     else:
                         failures += 1
@@ -216,6 +228,20 @@ def run_benchmark(
 
             trace_path = out_dir / f"{name}_seed{seed}_trace.csv"
             opt.save_trace(trace_path)
+            if archive is not None:
+                for rank, record in enumerate(archive.pareto_front(), start=1):
+                    pareto_rows.append(
+                        {
+                            "optimizer": name,
+                            "seed": seed,
+                            "rank": rank,
+                            "step": record.metadata.get("step", ""),
+                            "score": record.metadata.get("score", ""),
+                            "artifacts_dir": record.artifacts_dir or "",
+                            "config_json": _json_dumps(record.config),
+                            "metrics_json": _json_dumps(record.metrics),
+                        }
+                    )
             result = BenchmarkResult(
                 name=name,
                 seed=int(seed),
@@ -228,11 +254,11 @@ def run_benchmark(
             results.append(result)
             summary.append(
                 {
-                "optimizer": name,
-                "seed": seed,
-                "best_y": "" if result.best_y is None else result.best_y,
-                "evaluations": result.evaluations,
-                "failures": result.failures,
+                    "optimizer": name,
+                    "seed": seed,
+                    "best_y": "" if result.best_y is None else result.best_y,
+                    "evaluations": result.evaluations,
+                    "failures": result.failures,
                     "best_config_json": _json_dumps(result.best_config),
                     "trace_path": str(trace_path),
                 }
@@ -240,6 +266,12 @@ def run_benchmark(
 
     _write_rows(out_dir / "summary.csv", summary, ["optimizer", "seed", "best_y", "evaluations", "failures", "best_config_json", "trace_path"])
     _write_rows(out_dir / "convergence.csv", convergence, ["optimizer", "seed", "step", "best_y"])
+    if objective_defs:
+        _write_rows(
+            out_dir / "pareto_front.csv",
+            pareto_rows,
+            ["optimizer", "seed", "rank", "step", "score", "artifacts_dir", "config_json", "metrics_json"],
+        )
     _write_mean_convergence(out_dir / "convergence_mean.csv", convergence)
     return results
 

@@ -130,6 +130,44 @@ def test_run_benchmark_records_evaluation_result_metadata(tmp_path):
     assert "runtime_sec" in trace_text
 
 
+def test_run_benchmark_writes_multi_objective_pareto_front(tmp_path):
+    space = DesignSpace([{"name": "x", "type": "int", "lb": 0, "ub": 2}])
+    sequence = [
+        {"frequency_mhz": 800.0, "area_um2": 130000.0, "power_mw": 92.0, "timing_slack_ns": 0.02},
+        {"frequency_mhz": 700.0, "area_um2": 90000.0, "power_mw": 61.0, "timing_slack_ns": 0.08},
+        {"frequency_mhz": 650.0, "area_um2": 95000.0, "power_mw": 70.0, "timing_slack_ns": 0.01},
+    ]
+
+    def evaluator(cfg):
+        metrics = dict(sequence[len(evaluator.calls)])
+        evaluator.calls.append(cfg)
+        return EvaluationResult.ok(metrics["frequency_mhz"], metrics=metrics, artifacts_dir=f"runs/{len(evaluator.calls)}")
+
+    evaluator.calls = []
+
+    run_benchmark(
+        {"random": make_random_factory(space, maximize=True)},
+        evaluator,
+        budget=3,
+        seeds=[0],
+        output_dir=tmp_path,
+        multi_objectives=[
+            Objective("frequency_mhz", "max"),
+            Objective("timing_slack_ns", "max"),
+            Objective("area_um2", "min"),
+            Objective("power_mw", "min"),
+        ],
+    )
+
+    pareto_path = tmp_path / "pareto_front.csv"
+    assert pareto_path.exists()
+    text = pareto_path.read_text(encoding="utf-8")
+    assert "frequency_mhz" in text
+    assert "800.0" in text
+    assert "700.0" in text
+    assert "650.0" not in text
+
+
 def test_shell_evaluator_runs_external_mock_flow(tmp_path):
     script = tmp_path / "mock_flow.py"
     script.write_text(
