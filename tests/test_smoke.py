@@ -5,7 +5,7 @@ from mace_eda_bo import DesignSpace, MACEBO
 from mace_eda_bo import make_macebo_factory, make_random_factory, run_benchmark
 from mace_eda_bo import make_surrogate
 from mace_eda_bo import run_benchmark_config
-from mace_eda_bo import EDAFlowEvaluator, EvaluationResult, ShellEvaluator
+from mace_eda_bo import EDAFlowEvaluator, EvaluationResult, MultiObjectiveArchive, Objective, ShellEvaluator, dominates
 from mace_eda_bo.cli import main as cli_main
 
 
@@ -201,6 +201,51 @@ Path(args.out, "metrics.json").write_text(json.dumps({"score": score, "flow_len"
     assert "set clock 2.5" in flow_text
     assert "set placer timing" in flow_text
     assert (tmp_path / "runs" / "run_000001" / "metrics.json").exists()
+
+
+def test_multi_objective_archive_tracks_pareto_front():
+    objectives = [
+        Objective("frequency_mhz", "max"),
+        Objective("timing_slack_ns", "max"),
+        Objective("area_um2", "min"),
+        Objective("power_mw", "min"),
+    ]
+    archive = MultiObjectiveArchive(objectives)
+
+    fast_large = archive.add(
+        {"name": "fast_large"},
+        {"frequency_mhz": 820.0, "timing_slack_ns": 0.02, "area_um2": 130000.0, "power_mw": 92.0},
+    )
+    balanced = archive.add(
+        {"name": "balanced"},
+        {"frequency_mhz": 700.0, "timing_slack_ns": 0.08, "area_um2": 90000.0, "power_mw": 61.0},
+    )
+    small = archive.add(
+        {"name": "small"},
+        {"frequency_mhz": 610.0, "timing_slack_ns": 0.05, "area_um2": 62000.0, "power_mw": 38.0},
+    )
+    dominated_record = archive.add(
+        {"name": "dominated"},
+        {"frequency_mhz": 650.0, "timing_slack_ns": 0.01, "area_um2": 95000.0, "power_mw": 70.0},
+    )
+
+    front = archive.pareto_front()
+    assert fast_large in front
+    assert balanced in front
+    assert small in front
+    assert dominated_record not in front
+    assert dominates(balanced.metrics, dominated_record.metrics, objectives)
+    assert not dominates(fast_large.metrics, small.metrics, objectives)
+
+
+def test_multi_objective_archive_rejects_missing_objective_metric():
+    archive = MultiObjectiveArchive([Objective("frequency_mhz", "max")])
+    try:
+        archive.add({"name": "bad"}, {"area_um2": 10.0})
+    except KeyError as exc:
+        assert "frequency_mhz" in str(exc)
+    else:
+        raise AssertionError("expected KeyError")
 
 
 def test_surrogate_plugins_run_in_optimizer():

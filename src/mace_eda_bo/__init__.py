@@ -2,6 +2,7 @@ from .benchmark import RandomSearch, make_macebo_factory, make_random_factory, r
 from .config import load_benchmark_config, run_benchmark_config
 from .evaluator import EvaluationResult, FunctionEvaluator, ShellEvaluator, as_evaluator
 from .flow import EDAFlowEvaluator
+from .objectives import MultiObjectiveArchive, MultiObjectiveRecord, Objective, dominates, pareto_front
 from .optimizer import MACEBO
 from .problems import chiplet_like_key, chiplet_like_space, evaluate_chiplet_like, refine_chiplet_like
 from .space import DesignSpace, Variable
@@ -18,6 +19,9 @@ __all__ = [
     "EvaluationResult",
     "EDAFlowEvaluator",
     "MACEBO",
+    "MultiObjectiveArchive",
+    "MultiObjectiveRecord",
+    "Objective",
     "RandomSearch",
     "ShellEvaluator",
     "ExtraTreesSurrogate",
@@ -34,6 +38,8 @@ __all__ = [
     "make_macebo_factory",
     "make_random_factory",
     "make_surrogate",
+    "dominates",
+    "pareto_front",
     "refine_chiplet_like",
     "run_benchmark",
     "run_benchmark_config",
