@@ -15,6 +15,8 @@ import json
 from pathlib import Path
 from statistics import mean
 
+from mace_eda_bo import Objective, coverage, hypervolume_2d
+
 
 DEFAULT_INPUT = Path("examples/output/parego_chiplet_like/pareto_front.csv")
 
@@ -72,6 +74,15 @@ def _summarize(rows: list[dict]) -> list[dict]:
     for row in rows:
         grouped.setdefault((row["optimizer"], row["seed"]), []).append(row)
 
+    ppa_objectives = [
+        Objective("throughput", "max"),
+        Objective("area_mm2", "min"),
+        Objective("power_w", "min"),
+        Objective("latency_ns", "min"),
+    ]
+    throughput_area = [Objective("throughput", "max"), Objective("area_mm2", "min")]
+    latency_power = [Objective("latency_ns", "min"), Objective("power_w", "min")]
+    reference = _reference_point(rows)
     summary: list[dict] = []
     for (optimizer, seed), group in sorted(grouped.items()):
         summary.append(
@@ -79,6 +90,9 @@ def _summarize(rows: list[dict]) -> list[dict]:
                 "optimizer": optimizer,
                 "seed": seed,
                 "pareto_points": len(group),
+                "coverage_vs_all": coverage(group, rows, ppa_objectives),
+                "hv_throughput_area": hypervolume_2d(group, throughput_area, reference_point=reference),
+                "hv_latency_power": hypervolume_2d(group, latency_power, reference_point=reference),
                 "max_throughput": _metric_max(group, "throughput"),
                 "min_area_mm2": _metric_min(group, "area_mm2"),
                 "min_power_w": _metric_min(group, "power_w"),
@@ -94,6 +108,9 @@ def _write_summary(path: Path, rows: list[dict]) -> None:
         "optimizer",
         "seed",
         "pareto_points",
+        "coverage_vs_all",
+        "hv_throughput_area",
+        "hv_latency_power",
         "max_throughput",
         "min_area_mm2",
         "min_power_w",
@@ -170,6 +187,15 @@ def _metric_min(rows: list[dict], name: str) -> float | str:
 def _mean_present(values: list[int | None]) -> float | str:
     present = [value for value in values if value is not None]
     return "" if not present else mean(present)
+
+
+def _reference_point(rows: list[dict]) -> dict[str, float]:
+    return {
+        "throughput": min(row["metrics"]["throughput"] for row in rows) - 1.0,
+        "area_mm2": max(row["metrics"]["area_mm2"] for row in rows) + 1.0,
+        "power_w": max(row["metrics"]["power_w"] for row in rows) + 1.0,
+        "latency_ns": max(row["metrics"]["latency_ns"] for row in rows) + 1.0,
+    }
 
 
 if __name__ == "__main__":

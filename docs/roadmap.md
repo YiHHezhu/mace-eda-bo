@@ -34,6 +34,7 @@ MACE EDA BO is a cold-start Bayesian optimization toolkit for mixed-variable EDA
 - Repeatability-based metric noise estimates and epsilon recommendations.
 - Reproducible ParEGO chiplet-like multi-objective benchmark config.
 - Pareto-front analysis script with summary CSV and optional plots.
+- Multi-objective quality metrics: Pareto count, coverage, and 2D hypervolume.
 - Versioned example output folders.
 
 ## P1: Algorithm Plugins

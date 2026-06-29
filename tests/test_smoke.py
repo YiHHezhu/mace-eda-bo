@@ -7,6 +7,7 @@ from mace_eda_bo import make_surrogate
 from mace_eda_bo import estimate_metric_noise, recommend_abs_epsilons, run_benchmark_config
 from mace_eda_bo import EDAFlowEvaluator, EvaluationResult, MultiObjectiveArchive, Objective, ShellEvaluator, dominates
 from mace_eda_bo import evaluate_chiplet_like_metrics
+from mace_eda_bo import coverage, hypervolume_2d, pareto_count
 from mace_eda_bo.cli import main as cli_main
 
 
@@ -325,6 +326,26 @@ def test_pareto_front_can_prune_epsilon_equivalent_points():
     assert first in pruned
     assert near not in pruned
     assert far in pruned
+
+
+def test_multi_objective_quality_metrics():
+    objectives = [Objective("throughput", "max"), Objective("area", "min")]
+    candidate = [
+        {"metrics": {"throughput": 10.0, "area": 5.0}},
+        {"metrics": {"throughput": 7.0, "area": 3.0}},
+    ]
+    reference = [
+        {"metrics": {"throughput": 8.0, "area": 6.0}},
+        {"metrics": {"throughput": 11.0, "area": 5.0}},
+    ]
+
+    assert pareto_count(candidate) == 2
+    assert coverage(candidate, reference, objectives) == 0.5
+    assert hypervolume_2d(
+        candidate,
+        objectives,
+        reference_point={"throughput": 0.0, "area": 10.0},
+    ) == 64.0
 
 
 def test_multi_objective_archive_rejects_missing_objective_metric():

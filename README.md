@@ -92,7 +92,7 @@ The flow adapter demo also renders a per-run `flow.tcl` template before launchin
 The multi-objective archive example tracks Pareto-optimal designs from raw EDA metrics without collapsing them into a weighted score.
 The ParEGO demo uses the existing single-objective MACEBO loop to explore a multi-objective Pareto front with changing scalarizations.
 The repeatability check example estimates metric noise from repeated evaluations and recommends absolute epsilon values for Pareto pruning.
-The Pareto analyzer reads `pareto_front.csv`, writes `pareto_summary.csv`, and plots common metric trade-offs when `matplotlib` is available.
+The Pareto analyzer reads `pareto_front.csv`, writes `pareto_summary.csv` with count, coverage, and 2D hypervolume metrics, and plots common metric trade-offs when `matplotlib` is available.
 The `parego_chiplet_like` config compares random search, scalar MACEBO, and ParEGO on a toy multi-objective chiplet-like benchmark.
 
 ## Config-Driven Benchmarks
