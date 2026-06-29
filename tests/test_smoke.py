@@ -385,6 +385,40 @@ def test_parego_optimizer_tracks_metrics_and_pareto_front():
     assert "parego_scalar" in opt.trace[-1].metrics
 
 
+def test_parego_sobol_weight_sampler_records_weights():
+    space = DesignSpace([{"name": "x", "type": "num", "lb": 0.0, "ub": 1.0}])
+    objectives = [
+        Objective("frequency_mhz", "max"),
+        Objective("area_um2", "min"),
+        Objective("power_mw", "min"),
+    ]
+    opt = ParEGOOptimizer(
+        space,
+        objectives,
+        init_samples=2,
+        candidate_pool_size=16,
+        seed=4,
+        weight_sampler="sobol",
+    )
+
+    cfg = opt.ask()
+    opt.tell_metrics(cfg, {"frequency_mhz": 700.0, "area_um2": 90000.0, "power_mw": 60.0})
+
+    weights = opt.trace[-1].metrics["parego_weights"]
+    assert set(weights) == {"frequency_mhz", "area_um2", "power_mw"}
+    assert abs(sum(weights.values()) - 1.0) < 1e-9
+
+
+def test_parego_rejects_unknown_weight_sampler():
+    space = DesignSpace([{"name": "x", "type": "num", "lb": 0.0, "ub": 1.0}])
+    try:
+        ParEGOOptimizer(space, [Objective("frequency_mhz", "max")], weight_sampler="bad")
+    except ValueError as exc:
+        assert "weight_sampler" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
 def test_parego_runs_inside_benchmark(tmp_path):
     space = DesignSpace([{"name": "x", "type": "num", "lb": 0.0, "ub": 1.0}])
     objectives = [

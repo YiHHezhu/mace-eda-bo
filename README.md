@@ -94,6 +94,7 @@ The ParEGO demo uses the existing single-objective MACEBO loop to explore a mult
 The repeatability check example estimates metric noise from repeated evaluations and recommends absolute epsilon values for Pareto pruning.
 The Pareto analyzer reads `pareto_front.csv`, writes `pareto_summary.csv` with count, coverage, and 2D hypervolume metrics, and plots common metric trade-offs when `matplotlib` is available.
 The `parego_chiplet_like` config compares random search, scalar MACEBO, and ParEGO on a toy multi-objective chiplet-like benchmark.
+ParEGO supports `weight_sampler="random"` and `weight_sampler="sobol"`; Sobol weights give a more even coverage of objective preferences.
 
 ## Config-Driven Benchmarks
 

@@ -38,6 +38,7 @@
       "local_fraction": 0.6,
       "initial_sampler": "sobol",
       "surrogate": "extra_trees",
+      "weight_sampler": "sobol",
       "rho": 0.05
     }
   ]

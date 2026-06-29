@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 import numpy as np
+from scipy.stats import qmc
 
 from .canonical import Canonicalize, Config, Legalize
 from .objectives import MultiObjectiveArchive, Objective, objective_value
@@ -25,6 +26,7 @@ class ParEGOOptimizer:
         objectives: list[Objective] | tuple[Objective, ...],
         *,
         rho: float = 0.05,
+        weight_sampler: str = "random",
         seed: int | None = None,
         init_samples: int | None = None,
         candidate_pool_size: int = 2048,
@@ -40,9 +42,14 @@ class ParEGOOptimizer:
             raise ValueError("at least one objective is required")
         if rho < 0:
             raise ValueError("rho must be non-negative")
+        if weight_sampler not in {"random", "sobol"}:
+            raise ValueError("weight_sampler must be 'random' or 'sobol'")
         self.objectives = list(objectives)
         self.rho = float(rho)
+        self.weight_sampler = weight_sampler
         self.rng = np.random.default_rng(seed)
+        self._sobol = qmc.Sobol(d=len(self.objectives), scramble=True, seed=seed)
+        self._last_weights: list[float] | None = None
         self.archive = MultiObjectiveArchive(self.objectives)
         self.inner = MACEBO(
             space,
@@ -90,6 +97,8 @@ class ParEGOOptimizer:
         scalar = self.scalarize(metrics)
         trace_metrics = dict(metrics)
         trace_metrics["parego_scalar"] = scalar
+        if self._last_weights is not None:
+            trace_metrics["parego_weights"] = dict(zip([obj.name for obj in self.objectives], self._last_weights))
         self.inner.tell_result(
             config,
             scalar,
@@ -136,9 +145,19 @@ class ParEGOOptimizer:
 
     def scalarize(self, metrics: Mapping[str, Any]) -> float:
         values = self._normalized_minimize_values(metrics)
-        weights = self.rng.dirichlet(np.ones(len(self.objectives)))
+        weights = self._next_weights()
         weighted = weights * values
         return float(np.max(weighted) + self.rho * np.sum(weighted))
+
+    def _next_weights(self) -> np.ndarray:
+        if self.weight_sampler == "sobol":
+            raw = self._sobol.random(1)[0]
+            weights = raw + 1e-12
+            weights = weights / weights.sum()
+        else:
+            weights = self.rng.dirichlet(np.ones(len(self.objectives)))
+        self._last_weights = [float(value) for value in weights]
+        return weights
 
     def _normalized_minimize_values(self, metrics: Mapping[str, Any]) -> np.ndarray:
         values = np.asarray([_to_minimize_value(metrics, objective) for objective in self.objectives], dtype=float)
