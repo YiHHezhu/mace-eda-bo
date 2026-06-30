@@ -13,6 +13,14 @@ This first version keeps the HEBO-style MACE acquisition idea (`LCB`, `EI`, and 
 
 ## Install
 
+For regular use, install the released package from PyPI:
+
+```powershell
+python -m pip install mace-eda-bo
+```
+
+For local development, clone the repository and install it in editable mode:
+
 ```powershell
 cd mace-eda-bo
 python -m pip install -e .[dev]
