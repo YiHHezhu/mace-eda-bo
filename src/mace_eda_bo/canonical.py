@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+from typing import Any, Callable, Dict, Tuple
 
 
-Config = dict[str, Any]
+Config = Dict[str, Any]
 Canonicalize = Callable[[Config], Any]
 Legalize = Callable[[Config], Config]
 
@@ -13,5 +12,5 @@ def identity_legalize(config: Config) -> Config:
     return dict(config)
 
 
-def default_canonical_key(config: Config) -> tuple[tuple[str, Any], ...]:
+def default_canonical_key(config: Config) -> Tuple[Tuple[str, Any], ...]:
     return tuple(sorted(config.items()))

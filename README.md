@@ -7,6 +7,8 @@ This first version keeps the HEBO-style MACE acquisition idea (`LCB`, `EI`, and 
 - mixed variables: continuous, integer, categorical, boolean
 - optional `legalize(config)` hook for repairing invalid designs
 - optional `canonicalize(config)` hook for de-duplicating equivalent designs
+- optional `perturb(anchor, rng, strength)` hook for domain-aware local search
+- optional `global_sampler(rng, n)` hook for domain-aware global candidates
 - tree-ensemble surrogate with uncertainty from estimator disagreement
 - candidate-pool MACE selection instead of raw-space acquisition gradients
 - ask/tell API suitable for expensive external EDA evaluators
@@ -58,6 +60,45 @@ MACEBO(space, surrogate="random_forest")
 MACEBO(space, surrogate="gaussian_process")
 MACEBO(space, surrogate="tpe")
 ```
+
+## Domain-Aware Candidate Generation
+
+For structured EDA spaces, many raw configurations may map to the same legal
+design. `MACEBO` accepts optional hooks so users can keep the optimizer generic
+while injecting domain-specific search behavior:
+
+```python
+def legalize(cfg):
+    return repair_to_legal_design(cfg)
+
+def canonicalize(cfg):
+    return tuple(sorted(legalize(cfg).items()))
+
+def perturb(anchor, rng, strength):
+    # Mutate only parameters that are effective for this design family.
+    return domain_local_neighbor(anchor, rng, strength)
+
+def global_sampler(rng, n):
+    # Optional: draw global candidates from a domain-specific distribution.
+    return [sample_domain_design(rng) for _ in range(n)]
+
+opt = MACEBO(
+    space,
+    legalize=legalize,
+    canonicalize=canonicalize,
+    perturb=perturb,
+    global_sampler=global_sampler,
+    init_samples=96,
+    local_fraction=0.35,
+    kappa=2.5,
+    initial_sampler="sobol",
+    maximize=True,
+)
+```
+
+The `perturb` hook is useful for trust-region style local search in effective
+design spaces, while `global_sampler` is optional and should be validated for
+the target problem because a poor global distribution can hurt early search.
 
 ## Trace and Resume
 

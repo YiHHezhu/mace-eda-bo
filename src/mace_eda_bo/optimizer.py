@@ -5,7 +5,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 import time
-from typing import Any
+from typing import Any, Callable, List
 
 import numpy as np
 from scipy.stats import qmc
@@ -14,6 +14,9 @@ from .acquisition import mace, pareto_front
 from .canonical import Canonicalize, Config, Legalize, default_canonical_key, identity_legalize
 from .space import DesignSpace
 from .surrogate import Surrogate, make_surrogate
+
+Perturb = Callable[[Config, np.random.Generator, float], Config]
+GlobalSampler = Callable[[np.random.Generator, int], List[Config]]
 
 
 @dataclass
@@ -56,6 +59,8 @@ class MACEBO:
         surrogate: str | Surrogate | None = None,
         surrogate_kwargs: dict[str, Any] | None = None,
         kappa: float = 2.0,
+        perturb: Perturb | None = None,
+        global_sampler: GlobalSampler | None = None,
     ):
         self.space = space
         self.init_samples = init_samples if init_samples is not None else max(5, 2 * space.dim)
@@ -76,6 +81,8 @@ class MACEBO:
             surrogate_kwargs["random_state"] = seed
         self.surrogate = make_surrogate(surrogate, **surrogate_kwargs)
         self.kappa = kappa
+        self.perturb = perturb
+        self.global_sampler = global_sampler
         self.observations: list[Observation] = []
         self.trace: list[TraceRecord] = []
         self._seen: set[Any] = set()
@@ -274,23 +281,25 @@ class MACEBO:
 
     def _random_unseen(self) -> Config:
         for _ in range(1000):
-            cfg = self._prepare(self._initial_sample())
+            cfg = self._prepare(self._sample_global(1)[0])
             if self.canonicalize(cfg) not in self._seen:
                 return cfg
-        return self._prepare(self.space.sample(self.rng, 1)[0])
+        return self._prepare(self._sample_global(1)[0])
 
-    def _initial_sample(self) -> Config:
+    def _sample_global(self, n: int) -> list[Config]:
+        if self.global_sampler is not None:
+            return self.global_sampler(self.rng, n)
         if self.initial_sampler == "sobol":
-            unit = self._sobol.random(1)
-            return self.space.decode_array(self.space.unit_to_array(unit))[0]
-        return self.space.sample(self.rng, 1)[0]
+            unit = self._sobol.random(n)
+            return self.space.decode_array(self.space.unit_to_array(unit))
+        return self.space.sample(self.rng, n)
 
     def _candidate_pool(self) -> list[Config]:
         n_local = int(round(self.candidate_pool_size * self.local_fraction))
         n_global = self.candidate_pool_size - n_local
         candidates: list[Config] = []
 
-        candidates.extend(self._prepare(cfg) for cfg in self.space.sample(self.rng, n_global))
+        candidates.extend(self._prepare(cfg) for cfg in self._sample_global(n_global))
 
         anchors = sorted(
             self.observations,
@@ -299,7 +308,7 @@ class MACEBO:
         for i in range(n_local):
             anchor = anchors[i % len(anchors)].config
             strength = 0.1 + 0.4 * self.rng.random()
-            candidates.append(self._prepare(self.space.mutate(anchor, self.rng, strength=strength)))
+            candidates.append(self._prepare(self._perturb(anchor, strength)))
 
         unique: list[Config] = []
         keys: set[Any] = set()
@@ -312,6 +321,11 @@ class MACEBO:
         if not unique:
             unique.append(self._random_unseen())
         return unique
+
+    def _perturb(self, anchor: Config, strength: float) -> Config:
+        if self.perturb is not None:
+            return self.perturb(dict(anchor), self.rng, strength)
+        return self.space.mutate(anchor, self.rng, strength=strength)
 
     def _append_trace(
         self,

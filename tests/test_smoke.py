@@ -44,6 +44,56 @@ def test_canonicalize_skips_equivalent_configs():
     assert len(opt.observations) == 1
 
 
+def test_macebo_accepts_custom_local_perturbation():
+    space = DesignSpace([{"name": "x", "type": "int", "lb": 0, "ub": 10}])
+    calls = []
+
+    def perturb(anchor, rng, strength):
+        calls.append((dict(anchor), strength))
+        return {"x": min(10, int(anchor["x"]) + 1)}
+
+    opt = MACEBO(
+        space,
+        init_samples=2,
+        candidate_pool_size=32,
+        local_fraction=1.0,
+        seed=1,
+        perturb=perturb,
+        maximize=True,
+    )
+    for _ in range(2):
+        cfg = opt.ask()
+        opt.tell(cfg, float(cfg["x"]))
+
+    opt.ask()
+
+    assert calls
+    assert all(0.1 <= strength <= 0.5 for _, strength in calls)
+
+
+def test_macebo_accepts_custom_global_sampler():
+    space = DesignSpace([{"name": "x", "type": "int", "lb": 0, "ub": 10}])
+    calls = []
+
+    def global_sampler(rng, n):
+        calls.append(n)
+        return [{"x": 7} for _ in range(n)]
+
+    opt = MACEBO(
+        space,
+        init_samples=1,
+        candidate_pool_size=8,
+        seed=1,
+        global_sampler=global_sampler,
+        maximize=True,
+    )
+    cfg = opt.ask()
+    opt.tell(cfg, float(cfg["x"]))
+
+    assert cfg["x"] == 7
+    assert calls
+
+
 def test_sobol_initial_sampler_produces_valid_configs():
     space = DesignSpace(
         [

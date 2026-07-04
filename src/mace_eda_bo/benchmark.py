@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import time
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Union
 
 import numpy as np
 
@@ -17,7 +17,7 @@ from .parego import ParEGOOptimizer
 from .space import DesignSpace
 
 
-ObjectiveFn = Callable[[Config], float | EvaluationResult]
+ObjectiveFn = Callable[[Config], Union[float, EvaluationResult]]
 OptimizerFactory = Callable[[int], Any]
 
 
